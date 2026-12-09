@@ -1,0 +1,22 @@
+# Local state and secrets
+.env
+.venv/
+*.db*
+*vector*.npy
+__pycache__/
+.pytest_cache/
+
+# Private or generated data: photos, PDFs, caches and polygons stay under data/ only.
+# Images and PDFs elsewhere (docs/screenshots/, diagrams) can be committed.
+data/photos/
+data/docs/
+data/cache/
+data/polygons/
+*.geojson
+*.shp
+
+# Frontend build output
+node_modules/
+dist/
+test-results/
+playwright-report/

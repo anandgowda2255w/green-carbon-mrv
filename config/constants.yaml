@@ -1,0 +1,33 @@
+ef_c: {"value":1.19,"unit":"kg CH4/ha/day","low":0.8,"high":1.76,"source":"VERIFY: IPCC 2019 Refinement Vol. 4 Ch. 5 Table 5.11 global default and bounds; check regional applicability."}
+sf_w: {"value":1,"unit":"ratio","low":1,"high":1,"source":"VERIFY: IPCC reference continuously flooded regime; fixed reference multiplier for this flooded-day model. Check regime and range."}
+sf_o: {"value":1,"unit":"ratio","low":1,"high":1,"source":"User specification: default reference case without organic amendments."}
+gwp_ch4: {"value":28,"unit":"kg CO2e/kg CH4","low":28,"high":28,"source":"VERIFY: IPCC AR5 WG I Table 8.7, 100-year GWP without climate-carbon feedback; confirm accounting convention."}
+kg_per_t: {"value":1000,"unit":"kg/t","low":1000,"high":1000,"source":"SI metric tonne definition."}
+eligibility_days: {"value":7,"unit":"days","low":7,"high":7,"source":"VERIFY against J-Credit methodology: demonstration threshold, eligibility conditions and applicable methodology version."}
+baseline_method: {"value":"average","unit":"method","low":"average","high":"average","source":"User specification: mean of the two previous seasons; optional maximum is a sensitivity scenario."}
+max_area: {"value":100,"unit":"ha","low":100,"high":100,"source":"Demo input policy; maximum area per field."}
+season_open: {"value":"03-01","unit":"MM-DD","low":"03-01","high":"03-01","source":"Demo input policy for a single Japanese rice season."}
+season_close: {"value":"11-30","unit":"MM-DD","low":"11-30","high":"11-30","source":"Demo input policy for a single Japanese rice season."}
+latitude: {"value":33,"unit":"degrees north","low":20,"high":46,"source":"Approximate Japan bounding rectangle for input screening; low and high are enforced."}
+longitude: {"value":138,"unit":"degrees east","low":122,"high":154,"source":"Approximate Japan bounding rectangle for input screening; low and high are enforced."}
+runs: {"value":1000,"unit":"draws","low":1000,"high":1000,"source":"User specification."}
+seed: {"value":42,"unit":"integer","low":42,"high":42,"source":"Reproducible demonstration seed."}
+interval_low_pct: {"value":2.5,"unit":"percent","low":2.5,"high":2.5,"source":"Requested interval"}
+interval_high_pct: {"value":97.5,"unit":"percent","low":97.5,"high":97.5,"source":"Requested interval"}
+rag_threshold: {"value":0.55,"unit":"cosine","low":0.55,"high":0.55,"source":"VERIFY: tune on local labelled PDF questions"}
+rag_top_k: {"value":3,"unit":"chunks","low":3,"high":3,"source":"Retrieval display choice"}
+point_buffer_deg: {"value":0.0004,"unit":"degrees","low":0.0004,"high":0.0004,"source":"Display fallback only. Approximate square around a point."}
+vv_threshold_db: {"value":-16,"unit":"dB","low":-16,"high":-16,"source":"VERIFY: synthetic demo split only. Calibrate locally with labelled scenes."}
+min_pixels: {"value":5,"unit":"pixels","low":5,"high":5,"source":"VERIFY: demonstration minimum paired valid pixels; evaluate for field size."}
+min_scenes: {"value":3,"unit":"scenes","low":3,"high":3,"source":"VERIFY: demonstration coverage guard; calibrate with field observations."}
+heavy_rain_mm: {"value":20,"unit":"mm/day","low":20,"high":20,"source":"VERIFY: illustrative refill warning threshold, not agronomic guidance."}
+start_reminder_days: {"value":3,"unit":"days","low":3,"high":3,"source":"Demo reminder preference"}
+weather_cache_hours: {"value":1,"unit":"hours","low":1,"high":1,"source":"Requested cache lifetime"}
+jcredit_method_id: {"value":null,"unit":"pending source","low":null,"high":null,"source":"VERIFY: supply methodology PDF and cite exact page for method_id"}
+jcredit_version: {"value":null,"unit":"pending source","low":null,"high":null,"source":"VERIFY: supply methodology PDF and cite exact page for version"}
+jcredit_regional_factors: {"value":null,"unit":"pending source","low":null,"high":null,"source":"VERIFY: supply methodology PDF and cite exact page for regional_factors"}
+jcredit_baseline_rule: {"value":null,"unit":"pending source","low":null,"high":null,"source":"VERIFY: supply methodology PDF and cite exact page for baseline_rule"}
+jcredit_eligibility_rule: {"value":null,"unit":"pending source","low":null,"high":null,"source":"VERIFY: supply methodology PDF and cite exact page for eligibility_rule"}
+jcredit_monitoring: {"value":null,"unit":"pending source","low":null,"high":null,"source":"VERIFY: supply methodology PDF and cite exact page for monitoring"}
+jcredit_official_ranges: {"value":null,"unit":"pending source","low":null,"high":null,"source":"VERIFY: supply methodology PDF and cite exact page for official_ranges"}
+photo_buffer_m: {"value":15,"unit":"m","low":15,"high":15,"source":"VERIFY: demo GPS tolerance, evaluate against device precision and boundary accuracy."}

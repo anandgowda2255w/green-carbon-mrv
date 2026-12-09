@@ -1,0 +1,11 @@
+**
+!requirements.txt
+!greencarbon/
+!greencarbon/**
+!config/
+!config/constants.yaml
+!data/
+!data/sample_fields.csv
+!data/fixtures/
+!data/fixtures/*.json
+**/__pycache__

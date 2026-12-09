@@ -1,0 +1,57 @@
+# Local development: `docker compose up db` starts only PostgreSQL on 127.0.0.1:5432.
+# Full demo:         `docker compose up --build` starts db + api + frontend on 127.0.0.1:8080.
+# Values come from .env (copy .env.example). The defaults are for local development only.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mrv
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mrv-local-only}
+      POSTGRES_DB: green_carbon
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mrv -d green_carbon"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # Inside the compose network the database host is "db", not localhost.
+      DATABASE_URL: postgresql+psycopg://mrv:${POSTGRES_PASSWORD:-mrv-local-only}@db:5432/green_carbon
+      OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
+      GREEN_CARBON_CHAT_MODEL: ${GREEN_CARBON_CHAT_MODEL:-qwen3}
+      ENABLE_PHOTO_VISION: ${ENABLE_PHOTO_VISION:-0}
+      VISION_MODEL: ${VISION_MODEL:-qwen2.5vl}
+      ADVISOR_SCHEDULE: ${ADVISOR_SCHEDULE:-1}
+      ADVISOR_WEBHOOK_URL: ${ADVISOR_WEBHOOK_URL:-}
+      ADVISOR_WEBHOOK_ALLOWLIST: ${ADVISOR_WEBHOOK_ALLOWLIST:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data/docs:/app/data/docs:ro
+      - ./data/polygons:/app/data/polygons:ro
+      - photos:/app/data/photos
+      - cache:/app/data/cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  frontend:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+volumes:
+  postgres_data:
+  photos:
+  cache:
