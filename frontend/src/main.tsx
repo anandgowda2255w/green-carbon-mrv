@@ -4,11 +4,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@fontsource-variable/noto-sans-jp";
 import "./i18n";
 import "./style.css";
-import App from "./App";
+import Root from "./SignIn";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <QueryClientProvider client={new QueryClient()}>
-      <App />
+      <Root />
     </QueryClientProvider>
   </React.StrictMode>,
 );

@@ -28,5 +28,6 @@ if __name__ == "__main__":
         else:
             os.environ["MRV_TEST_SQLITE"] = str(Path(tmp) / "browser.db")
         os.environ["ADVISOR_SCHEDULE"] = "0"
+        os.environ["DEMO_AUTH"] = "1"  # the browser tests use the demo role switcher
         seed()
         uvicorn.run(app, host="127.0.0.1", port=8068)

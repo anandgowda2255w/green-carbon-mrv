@@ -16,7 +16,7 @@ import {
   ChevronRight,
   Leaf,
 } from "lucide-react";
-import { load, request, type Identity } from "./api";
+import { load, request, type Account, type Identity } from "./api";
 import { useLang } from "./i18n";
 import { Alerts, Button, Empty } from "./ui";
 import Overview from "./Overview";
@@ -41,12 +41,16 @@ function current(): Page {
   const p = location.pathname.slice(1);
   return p in navigation ? (p as Page) : "overview";
 }
-export default function App() {
+// With an account the app runs as that signed-in user; without one, as the demo role switcher.
+export default function App({
+  account,
+  onSignOut,
+}: { account?: Account; onSignOut?: () => void } = {}) {
   const { L, t, i18n } = useLang(),
     qc = useQueryClient(),
     [page, show] = useState<Page>(current);
   const [actor, setActor] = useState(
-      current() === "farmer" ? "farmer-1" : "aggregator",
+      account?.actor ?? (current() === "farmer" ? "farmer-1" : "aggregator"),
     ),
     [year, setYear] = useState(2026),
     [project, setProject] = useState("niigata-demo"),
@@ -89,8 +93,11 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = i18n.language;
   }, [i18n.language]);
+  const isAggregator = account
+    ? account.role === "aggregator"
+    : actor === "aggregator";
   const allowed: Page[] =
-    actor === "aggregator"
+    isAggregator
       ? (Object.keys(navigation) as Page[])
       : ["farmer", "detail", "advisor"];
   const active = allowed.includes(page) ? page : "farmer";
@@ -156,24 +163,34 @@ export default function App() {
             >
               <Moon size={17} />
             </button>
-            <select
-              aria-label={L("デモ用ロール", "Demo role")}
-              value={actor}
-              onChange={(e) => {
-                setActor(e.target.value);
-                setProject("niigata-demo");
-                go(e.target.value === "aggregator" ? "overview" : "farmer");
-              }}
-            >
-              <option value="aggregator">
-                {L("デモ · 集約者", "Demo · Aggregator")}
-              </option>
-              {[1, 2, 3, 4].map((n) => (
-                <option key={n} value={"farmer-" + n}>
-                  {L("デモ · 農家", "Demo · Farmer")} {n}
+            {account ? (
+              <button
+                className="account"
+                aria-label={L("サインアウト", "Sign out")}
+                onClick={onSignOut}
+              >
+                {account.actor} · {L("サインアウト", "Sign out")}
+              </button>
+            ) : (
+              <select
+                aria-label={L("デモ用ロール", "Demo role")}
+                value={actor}
+                onChange={(e) => {
+                  setActor(e.target.value);
+                  setProject("niigata-demo");
+                  go(e.target.value === "aggregator" ? "overview" : "farmer");
+                }}
+              >
+                <option value="aggregator">
+                  {L("デモ · 集約者", "Demo · Aggregator")}
                 </option>
-              ))}
-            </select>
+                {[1, 2, 3, 4].map((n) => (
+                  <option key={n} value={"farmer-" + n}>
+                    {L("デモ · 農家", "Demo · Farmer")} {n}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </header>
         <div className="content">

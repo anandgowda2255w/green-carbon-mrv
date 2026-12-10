@@ -24,6 +24,12 @@ def no_scheduler(monkeypatch):
     monkeypatch.setenv("ADVISOR_SCHEDULE", "0")
 
 
+@pytest.fixture(autouse=True)
+def demo_sign_in(monkeypatch):
+    """Most tests act as demo users (X-Demo-User). Sign-in tests turn this off."""
+    monkeypatch.setenv("DEMO_AUTH", "1")
+
+
 @pytest.fixture(
     params=["sqlite", pytest.param("postgres", marks=pytest.mark.postgres)]
 )

@@ -32,6 +32,8 @@ services:
       ADVISOR_SCHEDULE: ${ADVISOR_SCHEDULE:-1}
       ADVISOR_WEBHOOK_URL: ${ADVISOR_WEBHOOK_URL:-}
       ADVISOR_WEBHOOK_ALLOWLIST: ${ADVISOR_WEBHOOK_ALLOWLIST:-}
+      AUTH_SECRET: ${AUTH_SECRET:-}
+      DEMO_AUTH: ${DEMO_AUTH:-0}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:

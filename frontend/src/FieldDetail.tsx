@@ -13,7 +13,7 @@ import {
   Legend,
   ReferenceDot,
 } from "recharts";
-import { request, type Detail, type Identity, type Plot, fmt } from "./api";
+import { headers, request, type Detail, type Identity, type Plot, fmt } from "./api";
 import { Empty, Status } from "./ui";
 import { useLang } from "./i18n";
 function Thumbnail({ id, actor }: { id: string; actor: string }) {
@@ -22,7 +22,7 @@ function Thumbnail({ id, actor }: { id: string; actor: string }) {
     let active = true,
       objectURL = "";
     void fetch("/api/mrv/thumbnail/" + id, {
-      headers: { "X-Demo-User": actor },
+      headers: headers(actor),
     })
       .then(async (r) => {
         if (r.ok && active) {

@@ -1,4 +1,4 @@
-"""HTTP boundary for the demo role switcher. Replace demo_actor for real authentication."""
+"""HTTP boundary. Every route runs as the signed-in actor (see greencarbon.auth)."""
 
 import logging
 import os
@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field as Param
 from PIL import UnidentifiedImageError
 from .. import store as s
+from ..auth import Actor, account_from_token, demo_enabled, is_aggregator, load_actor
 from .. import draft, jobs, photos, satellite, weather, voice
 from ..assistant.tools import explain_field
 from ..methodology import METHODS, PENDING_MESSAGE
@@ -21,14 +22,31 @@ from ..workspace import Workspace, snapshot, owned
 router = APIRouter(prefix="/mrv")
 
 
-def demo_actor(x_demo_user: str = Header("aggregator")):
-    if x_demo_user not in {"aggregator", *(f"farmer-{i}" for i in range(1, 5))}:
-        raise HTTPException(403, "Choose a seeded demo user.")
-    return x_demo_user
+DEMO_USERS = {"aggregator", *(f"farmer-{i}" for i in range(1, 5))}
+SIGN_IN = HTTPException(401, "Please sign in.", headers={"WWW-Authenticate": "Bearer"})
 
 
-def aggregator(actor=Depends(demo_actor)):
-    if actor != "aggregator":
+def current_actor(
+    authorization: str | None = Header(None), x_demo_user: str | None = Header(None)
+) -> Actor:
+    """The signed-in account from a Bearer token, or a demo user when DEMO_AUTH=1."""
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() == "bearer" and token:
+        ident = account_from_token(token)
+        actor = load_actor(ident) if ident else None
+        if not actor:
+            raise SIGN_IN
+        return actor
+    if demo_enabled():
+        user = x_demo_user or "aggregator"
+        if user not in DEMO_USERS:
+            raise HTTPException(403, "Choose a seeded demo user.")
+        return Actor(user, "aggregator" if user == "aggregator" else "farmer")
+    raise SIGN_IN
+
+
+def aggregator(actor=Depends(current_actor)):
+    if not is_aggregator(actor):
         raise HTTPException(403, "Aggregator role required.")
     return actor
 
@@ -39,19 +57,19 @@ def access(conn, sid, actor, lock=False):
     if not row:
         raise HTTPException(404, "Season not found.")
     field = s.find(conn, s.fields, row["field_id"])
-    if actor != "aggregator" and field["farmer"] != actor:
+    if not is_aggregator(actor) and field["farmer"] != actor:
         raise HTTPException(403, "This field belongs to another farmer.")
     return row, field
 
 
 @router.get("/projects")
-def projects(actor=Depends(demo_actor)):
+def projects(actor=Depends(current_actor)):
     with s.transaction() as conn:
         records = conn.execute(s.projects.select()).mappings().all()
         return [
             dict(r)
             for r in records
-            if actor == "aggregator"
+            if is_aggregator(actor)
             or s.find(conn, s.farmers, actor)
             and s.find(conn, s.farmers, actor)["project"] == r["id"]
         ]
@@ -88,7 +106,7 @@ def set_methodology(project: str, body: MethodChoice, actor=Depends(aggregator))
 
 @router.get("/workspace", response_model=Workspace)
 def workspace(
-    project: str = "niigata-demo", year: int = 2026, actor=Depends(demo_actor)
+    project: str = "niigata-demo", year: int = 2026, actor=Depends(current_actor)
 ):
     with s.transaction() as conn:
         if not s.find(conn, s.projects, project):
@@ -97,7 +115,7 @@ def workspace(
 
 
 @router.get("/season/{sid}")
-def detail(sid: str, actor=Depends(demo_actor)):
+def detail(sid: str, actor=Depends(current_actor)):
     with s.transaction() as conn:
         row, field = access(conn, sid, actor)
         decision = s.find(conn, s.checks, sid)
@@ -155,7 +173,7 @@ def next_declaration(season, prev, event):
 
 
 @router.post("/season/{sid}/declaration")
-def declare(sid: str, event: Event, actor=Depends(demo_actor)):
+def declare(sid: str, event: Event, actor=Depends(current_actor)):
     # 1. Read and validate without holding locks.
     with s.reader() as conn:
         season, field = access(conn, sid, actor)
@@ -211,7 +229,7 @@ def declare(sid: str, event: Event, actor=Depends(demo_actor)):
 
 
 @router.post("/season/{sid}/photo")
-def photo(sid: str, file: UploadFile, actor=Depends(demo_actor)):
+def photo(sid: str, file: UploadFile, actor=Depends(current_actor)):
     with s.reader() as conn:
         access(conn, sid, actor)
     try:
@@ -228,7 +246,7 @@ def photo(sid: str, file: UploadFile, actor=Depends(demo_actor)):
 
 
 @router.get("/thumbnail/{ident}")
-def thumbnail(ident: str, actor=Depends(demo_actor)):
+def thumbnail(ident: str, actor=Depends(current_actor)):
     with s.transaction() as conn:
         item = s.find(conn, s.evidence, ident)
         if not item or item["kind"] != "photo":
@@ -247,7 +265,7 @@ class Speech(BaseModel):
 
 
 @router.post("/voice", response_model=voice.Proposal)
-def propose(body: Speech, actor=Depends(demo_actor)):
+def propose(body: Speech, actor=Depends(current_actor)):
     with s.transaction() as conn:
         fields = [r["field_id"] for r in owned(conn, body.project, body.year, actor)]
     try:
@@ -313,7 +331,7 @@ class Acknowledge(BaseModel):
 
 
 @router.post("/acknowledge")
-def acknowledge(body: Acknowledge, actor=Depends(demo_actor)):
+def acknowledge(body: Acknowledge, actor=Depends(current_actor)):
     with s.transaction() as conn:
         row = s.find(conn, s.alerts, body.id)
         if not row:

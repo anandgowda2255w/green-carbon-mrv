@@ -3,6 +3,7 @@
 from datetime import date
 from pydantic import BaseModel
 from . import store as s
+from .auth import is_aggregator
 from .methodology import estimate
 from .models import Field, load_config
 from .weather import advice
@@ -67,7 +68,7 @@ def owned(conn, project, year, actor):
         .select_from(joined)
         .where(s.farmers.c.project == project, s.seasons.c.year == year)
     )
-    if actor != "aggregator":
+    if not is_aggregator(actor):
         stmt = stmt.where(s.fields.c.farmer == actor)
     return conn.execute(stmt.order_by(s.seasons.c.field_id)).mappings().all()
 

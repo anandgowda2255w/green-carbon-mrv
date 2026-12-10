@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field as Parameter
 
 from .. import db, report
@@ -8,7 +8,8 @@ from ..uncertainty import results
 from contextlib import asynccontextmanager
 from fastapi.responses import JSONResponse
 from .. import scheduler, store
-from .platform import router
+from . import account
+from .platform import aggregator, router
 
 
 @asynccontextmanager
@@ -21,16 +22,10 @@ async def lifespan(app):
 
 
 app = FastAPI(title="Green Carbon", lifespan=lifespan)
+app.include_router(account.router)
 app.include_router(router)
-
-
-@app.middleware("http")
-async def demo_scope(request, call_next):
-    if request.headers.get(
-        "x-demo-user", "aggregator"
-    ) != "aggregator" and not request.url.path.startswith("/mrv/"):
-        return JSONResponse({"detail": "Aggregator role required."}, status_code=403)
-    return await call_next(request)
+# Field uploads, results, reports and the assistant: aggregators only.
+data = APIRouter(dependencies=[Depends(aggregator)])
 
 
 @app.exception_handler(Exception)
@@ -43,22 +38,22 @@ async def friendly_error(request, exc):
     )
 
 
-@app.post("/fields")
+@data.post("/fields")
 def upload(file: UploadFile):
     return db.import_csv(file.file.read(), load_config())
 
 
-@app.get("/fields")
+@data.get("/fields")
 def fields(year: int | None = None):
     return db.list_records(year=year)
 
 
-@app.get("/results")
+@data.get("/results")
 def annual(year: int):
     return results(fields(year), load_config())
 
 
-@app.get("/results/{field_id}")
+@data.get("/results/{field_id}")
 def detail(field_id: str, year: int | None = None):
     rows = [f for f in fields(year) if f.field_id == field_id]
     if not rows:
@@ -85,12 +80,12 @@ def export(kind, year):
     )
 
 
-@app.get("/report.xlsx")
+@data.get("/report.xlsx")
 def workbook(year: int):
     return export("xlsx", year)
 
 
-@app.get("/report.pdf")
+@data.get("/report.pdf")
 def document(year: int):
     return export("pdf", year)
 
@@ -101,7 +96,7 @@ class Question(BaseModel):
     year: int | None = None
 
 
-@app.post("/chat")
+@data.post("/chat")
 def chat(request: Question):
     from ..assistant.agent import answer
 
@@ -111,3 +106,6 @@ def chat(request: Question):
         return {"answer": answer(request.question, request.year, trace=trace), **trace}
     finally:
         db.project_scope.reset(token)
+
+
+app.include_router(data)

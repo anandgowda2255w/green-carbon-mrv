@@ -58,7 +58,51 @@ export const client = createClient<paths>({
   baseUrl: location.origin + "/api",
   fetch: (request) => fetch(request),
 });
-export const headers = (actor: string) => ({ "X-Demo-User": actor });
+// Signed-in session. Kept for this browser tab only; cleared when the tab closes.
+export type Account = { token: string; actor: string; role: string };
+const KEY = "green-carbon-session";
+export function storedAccount(): Account | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(KEY) || "null");
+  } catch {
+    return null;
+  }
+}
+export function saveAccount(account: Account | null) {
+  if (account) sessionStorage.setItem(KEY, JSON.stringify(account));
+  else sessionStorage.removeItem(KEY);
+}
+// A Bearer token when signed in; the demo role switcher's header otherwise (DEMO_AUTH=1).
+export function headers(actor: string): Record<string, string> {
+  const account = storedAccount();
+  return account
+    ? { Authorization: "Bearer " + account.token }
+    : { "X-Demo-User": actor };
+}
+// Expired or revoked session: forget it and let the app show the sign-in page.
+function check(response: Response) {
+  if (response.status === 401 && storedAccount()) {
+    saveAccount(null);
+    window.dispatchEvent(new Event("signed-out"));
+  }
+  return response;
+}
+export async function authConfig(): Promise<{ demo: boolean }> {
+  const r = await fetch("/api/auth/config");
+  if (!r.ok) throw new Error("Service unavailable");
+  return r.json();
+}
+export async function signIn(username: string, password: string) {
+  const r = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!r.ok) return null;
+  const account: Account = await r.json();
+  saveAccount(account);
+  return account;
+}
 export const params = (id: Identity) =>
   new URLSearchParams({
     project: id.project,
@@ -70,7 +114,7 @@ export async function request<T>(
   body?: unknown,
 ): Promise<T> {
   const form = body instanceof FormData;
-  const response = await fetch("/api" + path, {
+  const response = check(await fetch("/api" + path, {
     method: body === undefined ? "GET" : "POST",
     headers: {
       ...headers(actor),
@@ -79,7 +123,7 @@ export async function request<T>(
         : {}),
     },
     body: form ? body : body === undefined ? undefined : JSON.stringify(body),
-  });
+  }));
   if (!response.ok) throw new Error("Request failed");
   return response.json();
 }
@@ -88,11 +132,12 @@ export async function load(id: Identity) {
     params: { query: { project: id.project, year: id.year } },
     headers: headers(id.actor),
   });
+  check(out.response);
   if (!out.data) throw new Error("Workspace unavailable");
   return out.data;
 }
 export async function download(path: string, actor: string, name: string) {
-  const r = await fetch("/api" + path, { headers: headers(actor) });
+  const r = check(await fetch("/api" + path, { headers: headers(actor) }));
   if (!r.ok) throw new Error("Download failed");
   const url = URL.createObjectURL(await r.blob());
   const a = document.createElement("a");

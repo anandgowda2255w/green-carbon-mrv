@@ -82,6 +82,13 @@ jobs = table(
     C("errors", J),
     C("created", S),
 )
+# Sign-in accounts. A farmer account's id is its farmer id, so ownership checks stay the same.
+users = table(
+    "users",
+    key(),
+    C("role", S, nullable=False),  # "aggregator" or "farmer"
+    C("password_hash", S, nullable=False),
+)
 chunks = table(
     "document_chunks",
     C("id", I, primary_key=True),

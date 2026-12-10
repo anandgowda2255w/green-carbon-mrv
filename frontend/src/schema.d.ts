@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Config */
+        get: operations["config_auth_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login */
+        post: operations["login_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mrv/projects": {
         parameters: {
             query?: never;
@@ -388,6 +439,13 @@ export interface components {
              */
             file: string;
         };
+        /** Credentials */
+        Credentials: {
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+        };
         /** Estimate */
         Estimate: {
             /** Reduction Tco2E */
@@ -433,6 +491,13 @@ export interface components {
             errors: {
                 [key: string]: unknown;
             }[];
+        };
+        /** Me */
+        Me: {
+            /** Actor */
+            actor: string;
+            /** Role */
+            role: string;
         };
         /** MethodChoice */
         MethodChoice: {
@@ -514,6 +579,15 @@ export interface components {
             /** Year */
             year?: number | null;
         };
+        /** Session */
+        Session: {
+            /** Token */
+            token: string;
+            /** Actor */
+            actor: string;
+            /** Role */
+            role: string;
+        };
         /** Speech */
         Speech: {
             /** Text */
@@ -564,11 +638,97 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    config_auth_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    login_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    me_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     projects_mrv_projects_get: {
         parameters: {
             query?: never;
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -599,7 +759,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path: {
                 project: string;
@@ -639,7 +800,8 @@ export interface operations {
                 year?: number;
             };
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -670,7 +832,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path: {
                 sid: string;
@@ -703,7 +866,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path: {
                 sid: string;
@@ -740,7 +904,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path: {
                 sid: string;
@@ -777,7 +942,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path: {
                 ident: string;
@@ -810,7 +976,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -848,7 +1015,8 @@ export interface operations {
                 year: number;
             };
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -879,7 +1047,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path: {
                 ident: string;
@@ -912,7 +1081,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path: {
                 sid: string;
@@ -945,7 +1115,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -983,7 +1154,8 @@ export interface operations {
                 year: number;
             };
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path: {
                 kind: "xlsx" | "pdf";
@@ -1019,7 +1191,8 @@ export interface operations {
                 year: number;
             };
             header?: {
-                "x-demo-user"?: string;
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
             };
             path?: never;
             cookie?: never;
@@ -1051,7 +1224,10 @@ export interface operations {
             query?: {
                 year?: number | null;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1080,7 +1256,10 @@ export interface operations {
     upload_fields_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1115,7 +1294,10 @@ export interface operations {
             query: {
                 year: number;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1146,7 +1328,10 @@ export interface operations {
             query?: {
                 year?: number | null;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
+            };
             path: {
                 field_id: string;
             };
@@ -1179,7 +1364,10 @@ export interface operations {
             query: {
                 year: number;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1210,7 +1398,10 @@ export interface operations {
             query: {
                 year: number;
             };
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -1239,7 +1430,10 @@ export interface operations {
     chat_chat_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+                "x-demo-user"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
