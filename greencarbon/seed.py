@@ -1,10 +1,20 @@
 """Reproducible fictional Niigata project. Synthetic footprints and historical seasons."""
 
 from datetime import date, timedelta
+from math import cos, radians, sqrt
+
 from shapely.geometry import box, mapping
 from . import satellite, store as s, weather
 from .db import save
 from .models import Field
+
+
+def footprint(lon, lat, area_ha):
+    """Local square with the requested area at the field's latitude."""
+    half_side_m = sqrt(area_ha * 10_000) / 2
+    dx = half_side_m / (111_320 * cos(radians(lat)))
+    dy = half_side_m / 111_000
+    return mapping(box(lon - dx, lat - dy, lon + dx, lat + dy))
 
 
 def seed(path=None):
@@ -41,9 +51,7 @@ def seed(path=None):
                     "demo-seed",
                     "niigata-demo",
                     f"farmer-{farmer}",
-                    mapping(
-                        box(lon - 0.0007, lat - 0.0005, lon + 0.0007, lat + 0.0005)
-                    ),
+                    footprint(lon, lat, field.area_ha),
                     True,
                 )
                 if not added:
