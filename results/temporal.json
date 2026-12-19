@@ -1,0 +1,53 @@
+{
+  "sha256": "a9703512250f629abb66a5fa52fb5e5f438aeda9c5950de5f76bd3dd4162e0f8",
+  "train": 45,
+  "validation": 18,
+  "test": 18,
+  "models": {
+    "Persistence": {
+      "mae": 2.0749387741088867,
+      "n": 18,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "iou": 0.0,
+      "brier": 0.0,
+      "counts": [
+        18,
+        0,
+        0,
+        0
+      ]
+    },
+    "Lag ridge": {
+      "mae": 1.84037446975708,
+      "n": 18,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "iou": 0.0,
+      "brier": 0.0,
+      "counts": [
+        18,
+        0,
+        0,
+        0
+      ]
+    },
+    "Temporal CNN": {
+      "mae": 2.236176013946533,
+      "n": 18,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "iou": 0.0,
+      "brier": 0.0,
+      "counts": [
+        18,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}
