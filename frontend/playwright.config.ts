@@ -5,7 +5,8 @@ export default defineConfig({
   timeout: 60000,
   use: {
     baseURL: "http://127.0.0.1:5168",
-    channel: process.env.CHROME_CHANNEL || "chrome",
+    channel: process.env.CHROME_PATH ? undefined : process.env.CHROME_CHANNEL || "chrome",
+    launchOptions: { executablePath: process.env.CHROME_PATH },
   },
   webServer: [
     {

@@ -1,0 +1,55 @@
+name: MRV
+on:
+  push:
+    branches: [main, feature/geospatial-ml-agentic-mrv]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: mrv
+          POSTGRES_DB: green_carbon_test
+          POSTGRES_PASSWORD: local
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U mrv" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+        env:
+          DATABASE_URL: postgresql+psycopg://mrv:local@localhost:5432/green_carbon_test
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip}
+      - uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm, cache-dependency-path: frontend/package-lock.json}
+      - run: pip install -r requirements.txt
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run lint && npm --prefix frontend test
+      - run: npm --prefix frontend run build
+      - run: npm --prefix frontend run test:browser
+  compose:
+    runs-on: ubuntu-latest
+    env:
+      DEMO_AUTH: '1'
+      ADVISOR_SCHEDULE: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build -d --wait --wait-timeout 200
+      - run: |
+          curl --retry 6 --retry-connrefused -fsS http://127.0.0.1:8080/benchmark.json > /dev/null
+          curl -fsS -X POST 'http://127.0.0.1:8080/api/mrv/review?project=niigata-demo&year=2026' | python -c 'import sys,json; assert json.load(sys.stdin)["status"]=="pending"'
+      - if: failure()
+        run: docker compose logs --tail=80
+      - if: always()
+        run: docker compose down

@@ -73,6 +73,7 @@ export default function Reports({
           {id.project} · {id.year} · Draft, not an official submission
         </p>
         <ReportButtons id={id} />
+        <ReviewPanel key={params(id)+id.actor} id={id}/>
       </section>
       <RadarLab />
       <section className="card">
@@ -165,4 +166,26 @@ export default function Reports({
       </section>
     </>
   );
+}
+
+type Review = {id:string;source:string;status:string;lines:string[];reviewer?:string};
+function ReviewPanel({id}:{id:Identity}){
+ const {L,i18n}=useLang();
+ const [doc,update]=useState<Review>();
+ async function act(path:string){
+  const value=await request<Review>("/mrv/review"+path,id.actor,{});
+  update(value);
+ }
+ return <div style={{marginTop:"1rem"}}>
+ <Action label={L("根拠付き草案を作成","Prepare cited draft")} run={()=>act("?"+params(id)+"&language="+i18n.language)}/>
+ {doc&&<>
+ <p>{doc.source} · {doc.status} · {doc.reviewer}</p>
+ <div style={{maxHeight:325,overflow:"auto",padding:14,background:"var(--wash)",overflowWrap:"anywhere"}}>{doc.lines.map((line,i)=><p key={i}>{line}</p>)}</div>
+ {doc.status==="pending"&&<div className="inline">
+ <Action label={L("草案を承認","Approve draft")} run={()=>act("/"+doc.id+"/approved")}/>
+ <Action label={L("差し戻す","Reject draft")} run={()=>act("/"+doc.id+"/rejected")}/>
+ </div>}
+ {doc.status==="approved"&&<a download="reviewed-draft.txt" href={"data:text/plain;charset=utf-8,"+encodeURIComponent([...doc.lines,doc.id,doc.status+" · "+doc.reviewer].join("\n"))}>{L("確認済み草案を保存","Save reviewed draft")}</a>}
+ </>}
+ </div>
 }

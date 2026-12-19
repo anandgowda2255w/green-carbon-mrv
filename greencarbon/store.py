@@ -59,6 +59,7 @@ evidence = table(
 checks = table(
     "verification_results", key(), ref("season", "seasons.id"), C("payload", J)
 )
+reviews = table("report_reviews",key(),ref("season","seasons.id"),C("payload",J))
 alerts = table("alerts", key(), ref("season", "seasons.id"), C("payload", J))
 audit = table(
     "audit_log",

@@ -27,6 +27,10 @@ services:
       DATABASE_URL: postgresql+psycopg://mrv:${POSTGRES_PASSWORD:-mrv-local-only}@db:5432/green_carbon
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
       GREEN_CARBON_CHAT_MODEL: ${GREEN_CARBON_CHAT_MODEL:-qwen3}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
       ENABLE_PHOTO_VISION: ${ENABLE_PHOTO_VISION:-0}
       VISION_MODEL: ${VISION_MODEL:-qwen2.5vl}
       ADVISOR_SCHEDULE: ${ADVISOR_SCHEDULE:-1}

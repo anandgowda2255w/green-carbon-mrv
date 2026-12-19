@@ -27,3 +27,18 @@ test("seeded overview, field evidence, role switch and grounded chat", async ({
     page.getByRole("button", { name: "審査ボード", exact: true }),
   ).toHaveCount(0);
 });
+
+test("review a cited draft and inspect the regional benchmark", async ({page})=>{
+ await page.route(/^https?:\/\/(?!127\.0\.0\.1:)/,route=>route.abort());
+ await page.setViewportSize({width:1440,height:980});
+ await page.goto("/");
+ await page.getByRole("button",{name:"レポート",exact:true}).click();
+ const radar=page.locator(".radar");
+ await expect(radar).toContainText("LightGBM");
+ if(process.env.CAPTURE)await radar.screenshot({path:"../docs/screenshots/radar.png"});
+ await radar.locator("select").selectOption("Sri-Lanka");
+ await page.getByRole("button",{name:"根拠付き草案を作成"}).click();
+ await page.getByRole("button",{name:"草案を承認"}).click();
+ await expect(page.getByText("確認済み草案を保存")).toBeVisible();
+ if(process.env.CAPTURE)await page.screenshot({path:"../docs/screenshots/review.png"});
+});
