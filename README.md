@@ -1,6 +1,100 @@
-# Green Carbon · 水田メタン削減量 推計・可視化AIシステム
+# Green Carbon | 水田の衛星観測と中干しの記録
 
-A local rice-paddy MRV workbench for farmers and project aggregators. A declaration tells an aggregator when drainage was planned or recorded. Reviewing whether observations support those dates is the harder part. Green Carbon brings dates, radar observations, weather, photographs, model assumptions and a change history together for that review.
+Review a rice grower’s drainage declaration alongside radar observations, rain and photos. A reviewer can inspect the evidence behind a methane estimate and sign off on a cited draft. The app does not determine official J-Credit eligibility, issue credits or measure methane directly.
+
+**Try it locally.** Run `docker compose up` and follow the account instructions below. For a local disposable demo, set `DEMO_AUTH=1` in a private .env before starting. Open [Reports](http://127.0.0.1:8080) from the sidebar as aggregator. The default dashboard is Japanese. No model, API key or training download is required for the reports demo.
+
+![Regional benchmark and radar observations](docs/screenshots/radar.png)
+
+## What the data supports
+
+The operational rule compares a field’s median VV with −16 dB within one orbit. The research benchmark applies the same cut-off to **pixels**. Flood-event GRD images, agricultural RTC time series and declared drainage windows have different targets. The field workflow retains its original threshold and coverage checks. A learned model can only be promoted after separate validation against field records.
+
+```mermaid
+flowchart LR
+    A[40 labelled Sen1Floods11 chips] --> B[Locked regional split]
+    B --> C[Threshold, RF, LightGBM, U-Net]
+    C --> D[MLflow and TreeSHAP]
+    E[117 public Niigata RTC readings] --> F[Next VV forecast]
+    F --> G[Reports benchmark]
+    D --> G
+    H[Field evidence and declarations] --> I[Orbit rule and educational estimate]
+    I --> J[LangGraph review]
+    K[Local PDF excerpts] --> J
+    J --> L[Aggregator decision and audit]
+```
+
+### Water detection on held-out locations
+
+[Sen1Floods11 v1.1](https://github.com/cloudtostreet/Sen1Floods11), Bonafilia et al., CVPR Workshops 2020. Contains modified Copernicus Sentinel data. We used the first four sorted chip IDs per location from the upstream hand-labelled training CSV. This custom split is independent of the official benchmark. The [manifest](research/split.json) assigns six regions to training, Pakistan and Spain to validation, and Mekong and Sri Lanka to testing. [SHA-256 checks](research/sha256.json) cover the split and 80 input files. Download raw images from the publisher under its terms. The demo shows a downsampled crop and derived maps for Mekong_1248200, the test example with the most water pixels.
+
+Each 512×512 chip is sampled every fourth pixel along both axes. Features are VV, VH, their dB difference, two 9×9 means and local VV standard deviation. Ignore invalid labels. The two tree models trained on up to 80,000 sampled pixels. Validation F1 was 0.5806 for LightGBM and 0.5799 for Random Forest. We selected LightGBM for the research CLI and its built-in TreeSHAP support. This small difference does not establish statistical superiority.
+
+| 117,314 valid test pixels | Precision | Recall | F1 | IoU | Prediction seconds |
+|---|---:|---:|---:|---:|---:|
+| VV < −16 dB | .9396 | .5851 | .7211 | .5639 | .00033 |
+| Random Forest | .9583 | .6286 | .7592 | .6118 | .504 |
+| LightGBM | .9542 | .6321 | .7604 | .6135 | .378 |
+| Small U-Net | .1569 | 1.0000 | .2713 | .1569 | .561 |
+
+[Tree and threshold results](results/test.json) · [U-Net](results/unet.json) · [Validation](results/validation.json). Times are individual CPU runs on all eight test chips after feature extraction. The tiny U-Net predicted water everywhere, so it was rejected. LightGBM’s pooled score hides a major weakness. F1 was **.8725 in Mekong and .1262 in Sri Lanka**. Select each region in Reports before interpreting the aggregate. Neighbouring pixels are correlated. Eight chips do not represent Japan.
+
+The [explanations](results/explain.json) use native LightGBM TreeSHAP on every twentieth valid test pixel. The local example has the largest sum of absolute effects in this subsample. Effects are in log odds. Local mean VH was most influential globally. Standardized shifts are differences from training means divided by training standard deviations. They flag distribution changes without establishing their cause. The CLI reports an illustrative review band of 0.4–0.6. Scores are uncalibrated.
+
+### Niigata time series
+
+[Public observations](results/japan.json) were obtained through the [Planetary Computer Sentinel-1 RTC collection](https://planetarycomputer.microsoft.com/dataset/sentinel-1-rtc) (CC BY 4.0, contains modified Copernicus Sentinel data 2024). Nine fixed longitude points at 37.805° N, 13 acquisitions per point on relative orbit 119, May–September 2024. These points have no crop or drainage labels. Use four acquisitions to predict VV in dB at the next pass. Split west to east into five training, two validation and two test points. This tests spatial transfer during one season. It does not establish performance in future seasons.
+
+| Model | MAE in dB on 18 test windows |
+|---|---:|
+| Last observation | 2.075 |
+| Lagged ridge regression | 1.840 |
+| Temporal CNN | 2.236 |
+
+[Recorded metrics](results/temporal.json). No test observation crossed below −16 dB. Binary proxy scores are uninformative here. The simpler regression had the lowest observed error. We did not obtain independent rice labels. No crop-classification claim is made.
+
+## Review a report
+
+![Cited draft](docs/screenshots/review.png)
+
+In Reports, select **Prepare cited draft**. LangGraph retrieves an optional local PDF passage, chooses a review action, composes report text in the selected language and verifies it against the stored facts. Evidence includes season IDs, scene references, statuses, estimate source and the methodology version. Missing PDF evidence is explicit. The optional excerpt needs human review. The numeric lines are constructed locally from the workspace. A reviewer can approve or reject once. A changed evidence revision blocks approval. The approved text download is a historical draft. Existing PDF and Excel exports remain independently available as unapproved working drafts.
+
+### Model settings and privacy
+
+For the optional synthetic planner and supported demo chat questions, use an ignored .env file.
+
+```dotenv
+LLM_API_KEY=
+LLM_MODEL=
+```
+
+Groq, Gemini, OpenRouter and OpenAI project-key prefixes are recognized. Set LLM_PROVIDER explicitly for ambiguous keys (openai, deepseek, groq, gemini, openrouter) or LLM_BASE_URL for a trusted OpenAI-compatible endpoint including /v1. Recreate the containers after changing these settings. Hosted requests can incur charges. No hosted model calls were made for this benchmark.
+
+The gateway only sends fixed [bilingual cases and allowlisted prompts](greencarbon/planner.py) in the synthetic demo. Try 今年の削減量は？ or What are the monthly reductions? Model output is restricted to an action name. Invalid replies fall back to a rule. Tool results, private questions, photos, speech, coordinates and documents stay outside this gateway. Original open-ended private chat, embeddings, voice and vision require trusted local Ollama. Keep tracing services disabled for private workspaces. Local [Qwen3.5-0.8B](https://huggingface.co/Qwen/Qwen3.5-0.8B) Q4_K_M supplied one accepted action in [five trials](results/planner.json). Four required fallback, including errors or invalid responses. Rules are the default. No hosted comparison was performed.
+
+## Reproduce the experiments
+
+Use a separate Python 3.12 environment with curl, libgomp and libexpat. Install a CPU PyTorch wheel first on Linux to avoid GPU packages. The app itself does not require training dependencies. Specialist libraries include scikit-learn (BSD), LightGBM (MIT), PyTorch (BSD-style) and MLflow (Apache 2.0).
+
+```sh
+pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt -r requirements-research.txt
+python -m research.fetch
+python -m research.bench
+python -m research.deep
+python -m research.temporal
+python -m research.publish
+python -m research.predict Mekong_1248200
+python -m research.track
+```
+
+Keep the checked-in split frozen. Replaying writes new timings and model files. Use a separate branch for new experiments. The temporal task uses the frozen JSON. Running `python -m research.japan` refreshes the network sample and may change its checksum. The [registry](results/registry.json) pins LightGBM weights. Set WATER_MODEL=threshold to force the fallback. MLflow replays seven saved experiments into experiments.db. Install full MLflow for the optional UI and run `mlflow ui --backend-store-uri sqlite:///experiments.db`. The [five notebooks](notebooks/) target free Colab or Kaggle sessions with internet enabled. They have not been run on those hosted services.
+
+[Two-minute demo and interview preparation](docs/interview.md) · [Checkpoint log](PROGRESS.md)
+
+## 日本語概要
+
+水田の中干し申告と衛星観測、降雨、写真を照合し、根拠を示した草案を担当者が確認できるシステムです。公開洪水データの水域判定では、F1 が固定しきい値の0.721からLightGBMの0.760に向上しましたが、地域差が大きく、日本の水田での中干し精度は未検証です。新潟の実測値は後方散乱の予測に使用しました。排出削減量は教育用の推計で、公式なJ-クレジット認証ではありません。
 
 **Demo scope.** The seed creates one fictional Niigata Plain project, four farmers, twenty synthetic footprints and two seasons (2025 and 2026). Satellite and weather readings for these fields come from labelled fixtures. The default educational model estimates emissions. Actual credit issuance requires the approved methodology, monitoring evidence and independent review.
 
@@ -9,7 +103,7 @@ A local rice-paddy MRV workbench for farmers and project aggregators. A declarat
 With Docker Engine and Compose v2 installed, from this directory:
 
 ```sh
-docker compose up --build
+docker compose up
 ```
 
 Open [the dashboard](http://127.0.0.1:8080) or [the mobile farmer view](http://127.0.0.1:8080/farmer). PostgreSQL is the application database. Compose reads `POSTGRES_PASSWORD` from `.env` (default `mrv-local-only`, for local use only), waits for database health, then seeds before serving the API. The frontend proxies requests to FastAPI. Only the frontend port is published, on loopback. Stop with `docker compose down`. Named volumes preserve records and photographs.
