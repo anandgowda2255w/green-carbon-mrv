@@ -123,7 +123,8 @@ def chat(request: Question):
                 "rank": tools.rank_fields,
             }[action]
             result = tool(request.year, 5) if action == "rank" else tool(request.year)
-            trace["tools"].extend([tool.__name__, source])
+            trace["tools"].append(tool.__name__)
+            trace["source"] = source
             message = (
                 format_data(tool.__name__, result, not question.isascii())
                 if result and "error" not in result

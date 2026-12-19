@@ -7,3 +7,4 @@
 5b. Fixed missing libexpat1 discovered by Compose CI. Added seven allowlisted JA/EN demo prompts, tested numeric tool answers and replayed five synthetic prompts locally. Both Playwright scenarios passed before this routing change. Rerun CI on the current head.
 
 6. Docker Compose startup and cited report API passed GitHub Actions with libexpat1 installed. Added a measured README, Japanese summary, demo, interview answers and resume bullets. Remaining scientific limits include no Japanese drainage labels and large transfer differences. Hosted inference and hosted notebook sessions were not used.
+6b. Preserve the chat tools array for tool names only. Model routing metadata now has a separate source field.
