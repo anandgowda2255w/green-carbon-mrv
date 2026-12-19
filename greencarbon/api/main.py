@@ -103,6 +103,33 @@ def chat(request: Question):
     trace = dict(tools=[], citations=[])
     token = db.project_scope.set(request.project)
     try:
+        from .. import planner
+        from ..assistant import tools
+        from ..assistant.agent import format_data
+        from ..auth import demo_enabled
+
+        question = request.question.strip()
+        if (
+            demo_enabled()
+            and request.project == "niigata-demo"
+            and request.year in (2025, 2026)
+            and question in planner.QUESTIONS
+            and ("2026" not in question or request.year == 2026)
+        ):
+            action, source = planner.route(question)
+            tool = {
+                "total": tools.get_total_reduction,
+                "monthly": tools.get_monthly_reduction,
+                "rank": tools.rank_fields,
+            }[action]
+            result = tool(request.year, 5) if action == "rank" else tool(request.year)
+            trace["tools"].extend([tool.__name__, source])
+            message = (
+                format_data(tool.__name__, result, not question.isascii())
+                if result and "error" not in result
+                else "No data / データなし"
+            )
+            return {"answer": message, **trace}
         return {"answer": answer(request.question, request.year, trace=trace), **trace}
     finally:
         db.project_scope.reset(token)

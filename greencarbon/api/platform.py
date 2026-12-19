@@ -7,7 +7,15 @@ from pathlib import Path
 from typing import Literal
 from zoneinfo import ZoneInfo
 from datetime import datetime
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, UploadFile, Response
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    Header,
+    HTTPException,
+    UploadFile,
+    Response,
+)
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field as Param
 from PIL import UnidentifiedImageError
@@ -382,39 +390,64 @@ def audit_log(project: str, year: int, actor=Depends(aggregator)):
 
 
 @router.post("/review")
-def prepare_review(project: str, year: int, language: Literal["ja","en"]="ja", actor=Depends(aggregator)):
+def prepare_review(
+    project: str,
+    year: int,
+    language: Literal["ja", "en"] = "ja",
+    actor=Depends(aggregator),
+):
     from .. import review
+
     with s.reader() as conn:
         try:
             facts = review.facts(conn, project, year, actor)
         except (ValueError, TypeError):
             raise HTTPException(404, "No reportable fields")
     result = review.agent.invoke(dict(facts=facts, language=language))
-    draft = dict(project=project,year=year,source=result["source"],revision=review.digest(facts),lines=result["lines"])
-    ident = review.digest(draft)
+    draft = dict(
+        project=project,
+        year=year,
+        source=result["source"],
+        revision=review.digest(facts),
+        lines=result["lines"],
+    )
+    from uuid import uuid4
+
+    ident = uuid4().hex
     with s.transaction() as conn:
-        existing = s.find(conn, s.reviews, ident)
-        if existing:
-            return existing["payload"]
-        payload = dict(**draft,id=ident,status="pending")
-        s.change(conn,s.reviews,ident,facts["fields"][0]["sid"],payload,actor)
+        payload = dict(**draft, id=ident, status="pending")
+        s.change(conn, s.reviews, ident, facts["fields"][0]["sid"], payload, actor)
         return payload
 
 
 @router.post("/review/{ident}/{decision}")
-def decide_review(ident: str, decision: Literal["approved","rejected"], actor=Depends(aggregator)):
+def decide_review(
+    ident: str, decision: Literal["approved", "rejected"], actor=Depends(aggregator)
+):
     from .. import review
+
     with s.transaction() as conn:
-        row = conn.execute(s.reviews.select().where(s.reviews.c.id==ident).with_for_update()).mappings().first()
+        row = (
+            conn.execute(
+                s.reviews.select().where(s.reviews.c.id == ident).with_for_update()
+            )
+            .mappings()
+            .first()
+        )
         if not row:
-            raise HTTPException(404,"Unknown report")
+            raise HTTPException(404, "Unknown report")
         d = row["payload"]
-        if d["status"]!="pending":
-            raise HTTPException(409,"Decision already recorded")
-        conn.execute(s.seasons.select().where(s.seasons.c.year==d["year"]).order_by(s.seasons.c.id).with_for_update()).all()
-        current = review.facts(conn,d["project"],d["year"],actor)
-        if review.digest(current)!=d["revision"]:
-            raise HTTPException(409,"Data changed. Regenerate draft.")
-        payload = dict(d,status=decision,reviewer=str(actor))
-        s.change(conn,s.reviews,ident,row["season"],payload,actor)
+        if d["status"] != "pending":
+            raise HTTPException(409, "Decision already recorded")
+        conn.execute(
+            s.seasons.select()
+            .where(s.seasons.c.year == d["year"])
+            .order_by(s.seasons.c.id)
+            .with_for_update()
+        ).all()
+        current = review.facts(conn, d["project"], d["year"], actor)
+        if review.digest(current) != d["revision"]:
+            raise HTTPException(409, "Data changed. Regenerate draft.")
+        payload = dict(d, status=decision, reviewer=str(actor))
+        s.change(conn, s.reviews, ident, row["season"], payload, actor)
         return payload

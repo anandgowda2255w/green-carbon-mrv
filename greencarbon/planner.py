@@ -27,11 +27,38 @@ ENDPOINTS = {
 }
 
 
+QUESTIONS = {
+    "今年の削減量は？": "total",
+    "2026年の削減量は？": "total",
+    "What is the annual reduction?": "total",
+    "月別の削減量は？": "monthly",
+    "What are the monthly reductions?": "monthly",
+    "上位の圃場は？": "rank",
+    "Which fields rank highest?": "rank",
+}
+
+
 def plan(status, synthetic):
     default = ACTIONS.get(status, "review")
+    return select(
+        CASES.get(status) if synthetic else None,
+        default,
+        'Select one action: compare (conflict), collect (missing), dates (date mismatch), review (supported), exclude (ineligible). Return only JSON {"action":"..."}.',
+    )
+
+
+def route(question):
+    return select(
+        next((q for q in QUESTIONS if q == question), None),
+        QUESTIONS.get(question),
+        'Choose total, monthly or rank. Return only JSON {"action":"..."}.',
+    )
+
+
+def select(prompt, default, instruction):
     model = os.getenv("LLM_MODEL")
     key = os.getenv("LLM_API_KEY", "")
-    if not (model and synthetic and status in CASES):
+    if not (model and prompt):
         return default, "rules"
     provider = os.getenv("LLM_PROVIDER") or next(
         (
@@ -57,9 +84,9 @@ def plan(status, synthetic):
         messages = [
             {
                 "role": "system",
-                "content": 'Select one action: compare (conflict), collect (missing), dates (date mismatch), review (supported), exclude (ineligible). Return only JSON {"action":"..."}.',
+                "content": instruction,
             },
-            {"role": "user", "content": CASES[status]},
+            {"role": "user", "content": prompt},
         ]
         with httpx.Client(timeout=12, trust_env=False) as client:
             r = client.post(

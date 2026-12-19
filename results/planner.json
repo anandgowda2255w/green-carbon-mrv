@@ -1,0 +1,35 @@
+{
+  "model": "Qwen3.5-0.8B-Q4_K_M",
+  "cases": [
+    {
+      "status": "suspicious",
+      "action": "compare",
+      "source": "fallback",
+      "seconds": 14.803759922999234
+    },
+    {
+      "status": "insufficient",
+      "action": "collect",
+      "source": "fallback",
+      "seconds": 14.729824268999437
+    },
+    {
+      "status": "unconfirmed",
+      "action": "dates",
+      "source": "fallback",
+      "seconds": 10.622013413999412
+    },
+    {
+      "status": "verified",
+      "action": "review",
+      "source": "Qwen3.5-0.8B-Q4_K_M",
+      "seconds": 5.442597664000459
+    },
+    {
+      "status": "ineligible",
+      "action": "exclude",
+      "source": "fallback",
+      "seconds": 0.7657740100003139
+    }
+  ]
+}
