@@ -20,3 +20,7 @@ node_modules/
 dist/
 test-results/
 playwright-report/
+
+mlruns/
+*.pt
+.ruff_cache/

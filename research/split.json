@@ -1,0 +1,48 @@
+{
+  "train": [
+    "Ghana_103272",
+    "Ghana_1089161",
+    "Ghana_11745",
+    "Ghana_128663",
+    "India_1017769",
+    "India_103447",
+    "India_1072277",
+    "India_135434",
+    "Paraguay_1029042",
+    "Paraguay_1056717",
+    "Paraguay_1076204",
+    "Paraguay_11869",
+    "Somalia_1068756",
+    "Somalia_1087508",
+    "Somalia_195014",
+    "Somalia_205466",
+    "USA_1010394",
+    "USA_1068362",
+    "USA_11422",
+    "USA_114964",
+    "Nigeria_143329",
+    "Nigeria_35845",
+    "Nigeria_439488",
+    "Nigeria_529525"
+  ],
+  "validation": [
+    "Pakistan_1036366",
+    "Pakistan_132143",
+    "Pakistan_211386",
+    "Pakistan_246510",
+    "Spain_1167260",
+    "Spain_2472849",
+    "Spain_2523247",
+    "Spain_2594119"
+  ],
+  "test": [
+    "Mekong_1111068",
+    "Mekong_1191208",
+    "Mekong_119477",
+    "Mekong_1248200",
+    "Sri-Lanka_1038087",
+    "Sri-Lanka_120804",
+    "Sri-Lanka_135713",
+    "Sri-Lanka_14484"
+  ]
+}
