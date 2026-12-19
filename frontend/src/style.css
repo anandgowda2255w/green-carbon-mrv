@@ -642,3 +642,12 @@ textarea {
   width: auto;
   padding: 0 10px;
 }
+.radar { margin: 20px 0; min-width: 0; }
+.radar small { letter-spacing: .1em; color: var(--muted); }
+.chips { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; }
+.chips figure { margin: 0; font-size: 13px; }
+.chips img { width: 100%; border-radius: 10px; image-rendering: pixelated; }
+.radar summary { cursor: pointer; margin: 14px 0; }
+.effects { display: grid; grid-template-columns: 70px 1fr auto; align-items: center; gap: 6px; font-size: 12px; }
+.effects meter { width: 100%; }
+.radar svg { width: 100%; background: var(--wash); border-radius: 10px; }

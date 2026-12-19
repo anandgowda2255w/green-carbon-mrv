@@ -1,3 +1,4 @@
+import RadarLab from "./RadarLab";
 import { useState } from "react";
 import { request, download, params, type Identity } from "./api";
 import { useLang } from "./i18n";
@@ -73,6 +74,7 @@ export default function Reports({
         </p>
         <ReportButtons id={id} />
       </section>
+      <RadarLab />
       <section className="card">
         <h2>{L("圃場データの登録", "Field data import")}</h2>
         <p>

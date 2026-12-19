@@ -1,0 +1,6 @@
+{
+  "version": "791d1e258fe36fbea68a7df4e0a380e8c5d84b6cc0557e9c5146cc544d9b7230",
+  "model": "LightGBM",
+  "task": "GRD water pixels only",
+  "fallback": "VV < \u221216 dB"
+}
