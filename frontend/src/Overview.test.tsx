@@ -8,7 +8,9 @@ it("shows the KPI cards", () => {
   const ws = workspace([plot(1, "verified"), plot(2, "suspicious"), plot(3, "unconfirmed")]);
   render(<Overview ws={ws} detail={() => {}} />);
   const card = (label: string) => screen.getByText(label).closest("article")!;
-  expect(card("推計削減量").textContent).toContain("11.89");
+  // The headline is what a reviewer confirmed; the declared total is only a note.
+  expect(card("確認済みの推計削減量").textContent).toContain("3.21");
+  expect(card("確認済みの推計削減量").textContent).toContain("11.89");
   expect(card("登録圃場").textContent).toContain("3");
   expect(card("観測と整合").textContent).toContain("1 / 3");
   expect(card("未確認の通知").textContent).toContain("0");

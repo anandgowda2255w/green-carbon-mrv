@@ -113,6 +113,7 @@ def pdf(result, year):
         ),
         paragraph("変動係数　" + ", ".join(result["varying_factors"])),
         Spacer(1, 24),
+        paragraph("申告値による推計です。衛星観測による確認結果は反映していません。"),
         paragraph("教育用の簡易推計。J-クレジット公式算定とは異なります。"),
         paragraph("排出係数・適格条件は要確認。サンプル圃場は合成データです。"),
         PageBreak(),

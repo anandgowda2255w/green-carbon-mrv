@@ -31,3 +31,5 @@ jcredit_eligibility_rule: {"value":null,"unit":"pending source","low":null,"high
 jcredit_monitoring: {"value":null,"unit":"pending source","low":null,"high":null,"source":"VERIFY: supply methodology PDF and cite exact page for monitoring"}
 jcredit_official_ranges: {"value":null,"unit":"pending source","low":null,"high":null,"source":"VERIFY: supply methodology PDF and cite exact page for official_ranges"}
 photo_buffer_m: {"value":15,"unit":"m","low":15,"high":15,"source":"VERIFY: demo GPS tolerance, evaluate against device precision and boundary accuracy."}
+area_tolerance: {"value":0.1,"unit":"fraction of boundary area","low":0.1,"high":0.1,"source":"Project setting. Largest accepted gap between declared area and boundary area."}
+overlap_tolerance: {"value":0.02,"unit":"fraction of boundary area","low":0.02,"high":0.02,"source":"Project setting. Allows for small drawing errors between neighbouring fields."}

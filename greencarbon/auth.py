@@ -12,6 +12,7 @@ Create an account:  python -m greencarbon.auth add farmer-1 --role farmer
 
 import argparse
 import getpass
+import hmac
 import logging
 import os
 import secrets
@@ -30,7 +31,9 @@ MIN_PASSWORD = 10
 
 # Checked when an account does not exist, so a wrong name takes as long as a wrong password.
 _DUMMY_HASH = bcrypt.hashpw(b"not-a-real-password", bcrypt.gensalt()).decode()
-_failures: dict[str, list[float]] = {}
+# Keyed by address and account, so a stranger's failures don't lock out the real user
+_failures: dict[tuple[str, str], list[float]] = {}
+MAX_TRACKED = 10_000
 _generated_secret = secrets.token_hex(32)
 
 
@@ -68,17 +71,38 @@ def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
+def fingerprint(password_hash: str) -> str:
+    """Changes with the password, so a reset signs out every older session."""
+    return hmac.new(secret().encode(), password_hash.encode(), "sha256").hexdigest()[:16]
+
+
 def issue_token(ident: str) -> str:
+    key = secret()
+    with s.reader() as conn:
+        user = s.find(conn, s.users, ident)
     expires = datetime.now(timezone.utc) + timedelta(hours=TOKEN_HOURS)
-    return jwt.encode({"sub": ident, "exp": expires}, secret(), algorithm="HS256")
+    return jwt.encode(
+        {"sub": ident, "exp": expires, "pwd": fingerprint(user["password_hash"])},
+        key,
+        algorithm="HS256",
+    )
 
 
 def account_from_token(token: str) -> str | None:
     """The account id in a valid, unexpired token, else None."""
     try:
-        return jwt.decode(token, secret(), algorithms=["HS256"])["sub"]
-    except (jwt.InvalidTokenError, KeyError):
+        claims = jwt.decode(
+            token, secret(), algorithms=["HS256"], options={"require": ["exp", "sub", "pwd"]}
+        )
+    except jwt.InvalidTokenError:
         return None
+    with s.reader() as conn:
+        user = s.find(conn, s.users, claims["sub"])
+    if not user or not hmac.compare_digest(
+        fingerprint(user["password_hash"]), str(claims["pwd"])
+    ):
+        return None
+    return user["id"]
 
 
 def load_actor(ident: str) -> Actor | None:
@@ -87,26 +111,30 @@ def load_actor(ident: str) -> Actor | None:
     return Actor(user["id"], user["role"]) if user else None
 
 
-def locked(ident: str) -> bool:
-    now = time.monotonic()
-    recent = [t for t in _failures.get(ident, []) if now - t < LOCK_SECONDS]
-    _failures[ident] = recent
-    return len(recent) >= MAX_FAILURES
+def recent_failures(key) -> list[float]:
+    cutoff = time.monotonic() - LOCK_SECONDS
+    return [t for t in _failures.get(key, []) if t > cutoff]
 
 
-def authenticate(ident: str, password: str) -> Actor | None:
-    """The account for a correct password, else None. Five failures lock it for 15 minutes."""
-    if locked(ident):
+def authenticate(ident: str, password: str, client: str = "") -> Actor | None:
+    """The account for a correct password, else None.
+
+    Five failures from one address lock that account for that address for 15 minutes.
+    """
+    key = (client, ident)
+    if len(recent_failures(key)) >= MAX_FAILURES:
         return None
     with s.reader() as conn:
         user = s.find(conn, s.users, ident)
     stored = user["password_hash"] if user else _DUMMY_HASH
     if user and bcrypt.checkpw(password.encode(), stored.encode()):
-        _failures.pop(ident, None)
+        _failures.pop(key, None)
         return Actor(user["id"], user["role"])
     if not user:
         bcrypt.checkpw(password.encode(), stored.encode())
-    _failures.setdefault(ident, []).append(time.monotonic())
+    if len(_failures) >= MAX_TRACKED:
+        _failures.clear()
+    _failures[key] = [*recent_failures(key), time.monotonic()]
     return None
 
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "./components/ui/button";
 import { useLang } from "./i18n";
-import type { Alert } from "./api";
+import { RequestError, type Alert } from "./api";
 export { Button };
 export function Status({ value }: { value: string }) {
   const { t } = useLang();
@@ -26,6 +26,7 @@ export function Action({
   done?: () => void;
 }) {
   const [state, set] = useState(""),
+    [detail, explain] = useState(""),
     { L, t } = useLang();
   return (
     <span className="action">
@@ -37,7 +38,8 @@ export function Action({
             await run();
             set("ok");
             done?.();
-          } catch {
+          } catch (e) {
+            explain(e instanceof RequestError ? e.message : "");
             set("error");
           }
         }}
@@ -46,7 +48,7 @@ export function Action({
       </Button>
       <small role="status">
         {state === "error"
-          ? t("error")
+          ? detail || t("error")
           : state === "ok"
             ? L("完了", "Done")
             : ""}

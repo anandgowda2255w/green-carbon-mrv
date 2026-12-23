@@ -38,9 +38,15 @@ async def friendly_error(request, exc):
     )
 
 
+MAX_CSV = 5 * 1024 * 1024
+
+
 @data.post("/fields")
 def upload(file: UploadFile):
-    return db.import_csv(file.file.read(), load_config())
+    content = file.file.read(MAX_CSV + 1)
+    if len(content) > MAX_CSV:
+        raise HTTPException(413, "Split the file: CSV imports are limited to 5 MB.")
+    return db.import_csv(content, load_config())
 
 
 @data.get("/fields")
@@ -92,7 +98,7 @@ def document(year: int):
 
 class Question(BaseModel):
     project: str | None = None
-    question: str = Parameter(min_length=1)
+    question: str = Parameter(min_length=1, max_length=2000)
     year: int | None = None
 
 

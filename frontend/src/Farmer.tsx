@@ -105,6 +105,9 @@ export default function Farmer({
           <input
             type="date"
             value={day}
+            max={new Intl.DateTimeFormat("sv-SE", {
+              timeZone: "Asia/Tokyo",
+            }).format(new Date())}
             onChange={(e) => setDay(e.target.value)}
           />
         </label>
@@ -126,8 +129,8 @@ export default function Farmer({
         </div>
         <p className="quiet">
           {L(
-            "対象シーズンの日付を選んでください。開始を記録すると終了日は未記録に戻ります。",
-            "Choose a date in the selected season. Recording a start opens a new drainage window.",
+            "対象シーズンの日付を選んでください。開始を記録すると終了日は未記録に戻ります。訂正は1回までです。その後は集約者に連絡してください。",
+            "Choose a date in the selected season. Recording a start opens a new drainage window. You can correct the dates once. After that, contact your coordinator.",
           )}
         </p>
       </section>

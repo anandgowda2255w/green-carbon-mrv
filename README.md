@@ -2,7 +2,7 @@
 
 Review a rice grower’s drainage declaration alongside radar observations, rain and photos. A reviewer can inspect the evidence behind a methane estimate and sign off on a cited draft. The app does not determine official J-Credit eligibility, issue credits or measure methane directly.
 
-**Try it locally.** Run `docker compose up` and follow the account instructions below. For a local disposable demo, set `DEMO_AUTH=1` in a private .env before starting. Open [Reports](http://127.0.0.1:8080) from the sidebar as aggregator. The default dashboard is Japanese. No model, API key or training download is required for the reports demo.
+**Try it locally.** Set `DEMO_AUTH=1` in a private `.env` and run `docker compose up --build`. This is a disposable demo with fictional fields and no sign-in, so use it on your own computer only. Open [Reports](http://127.0.0.1:8080) from the sidebar as aggregator. The default dashboard is Japanese. No model, API key or training download is required for the reports demo.
 
 ![Regional benchmark and radar observations](docs/screenshots/radar.png)
 
@@ -100,13 +100,16 @@ Keep the checked-in split frozen. Replaying writes new timings and model files. 
 
 ## Quick start
 
-With Docker Engine and Compose v2 installed, from this directory:
+With Docker Engine and Compose v2 installed, copy `.env.example` to `.env` in this directory, then choose one:
+
+- **Demo:** set `DEMO_AUTH=1`. Fictional fields are added and there is no sign-in.
+- **Real use:** keep `DEMO_AUTH=0`, set `AUTH_SECRET` (at least 32 random characters) and change `POSTGRES_PASSWORD`, also inside `DATABASE_URL`. The API refuses to start without them, and no fictional fields are added.
 
 ```sh
-docker compose up
+docker compose up --build
 ```
 
-Open [the dashboard](http://127.0.0.1:8080) or [the mobile farmer view](http://127.0.0.1:8080/farmer). PostgreSQL is the application database. Compose reads `POSTGRES_PASSWORD` from `.env` (default `mrv-local-only`, for local use only), waits for database health, then seeds before serving the API. The frontend proxies requests to FastAPI. Only the frontend port is published, on loopback. Stop with `docker compose down`. Named volumes preserve records and photographs.
+Open [the dashboard](http://127.0.0.1:8080) or [the mobile farmer view](http://127.0.0.1:8080/farmer). PostgreSQL is the application database. Compose waits for database health before starting the API. PostgreSQL applies `POSTGRES_PASSWORD` only when its volume is first created. The frontend proxies requests to FastAPI. Only the frontend port is published, on loopback. Stop with `docker compose down`. Named volumes preserve records and photographs.
 
 **Sign-in.** Every API route needs a signed-in account. Create one (passwords: at least 10 characters):
 
@@ -115,7 +118,7 @@ docker compose exec api python -m greencarbon.auth add aggregator --role aggrega
 docker compose exec api python -m greencarbon.auth add farmer-1 --role farmer   # farmer-1 … farmer-4
 ```
 
-A farmer account's name must be a seeded farmer id; it sees only that farmer's fields. For a quick local look without accounts, set `DEMO_AUTH=1` in `.env`: the sign-in page is replaced by a **Demo role** switcher. Never use demo mode on a shared machine or network.
+A farmer account's name must be a seeded farmer id; it sees only that farmer's fields. Create at least two aggregator accounts: the person who prepares a report cannot approve it. For real use, put an HTTPS proxy in front of port 8080 and back up the `postgres_data` and `photos` volumes.
 
 The demo opens in Japanese for the 2026 season. Select **EN** for English. Try **Field detail → N-02** for a declaration contradicted by synthetic flooded observations. In the farmer role, select a date within the May–September season when exercising historical examples. The default editable action date is today in Japan.
 
@@ -203,7 +206,7 @@ Observations typically arrive about **6–12 days** apart. **10 m** pixels are n
 
 Original JPEG/PNG content stays in the private photo volume. DateTaken and EXIF GPS are checked against declared dates and a footprint buffered in a local metric UTM projection. GPS-free thumbnails can be viewed by the owning farmer or aggregator. Missing metadata yields **unverifiable**. A GPS/date conflict flags the combined record as suspicious. A consistent photo corroborates the satellite result and cannot independently promote an insufficient record. Optional structured vision output is advisory.
 
-Farmer actions are scoped to the signed-in farmer's own fields. A new start clears the old end and reopens the declaration. Date edits trigger re-evaluation, including existing photo metadata, and invalidate prior inclusion. Voice uses Japanese on-device Web Speech when available; text entry handles other browsers. A local model proposes a schema-validated field, action and date. A separate confirmation writes the declaration. Sign-in (`greencarbon/auth.py`): passwords are stored as bcrypt hashes; a login returns a JWT that holds only the account id and expires after 8 hours; the role is read from the `users` table on every request, so removing an account ends its access at once. Five wrong passwords lock an account for 15 minutes, and the error never says whether the name or the password was wrong. The browser keeps the token for the tab only (`sessionStorage`). Field uploads, results, reports, the audit log and the assistant are aggregator-only. `DEMO_AUTH=1` restores the old demo role switcher for local demos, screenshots and tests.
+Farmer actions are scoped to the signed-in farmer's own fields. A new start clears the old end and reopens the declaration. Dates cannot be in the future, and a farmer may correct a declaration once; after that an aggregator must change it. Farmers do not see the satellite result, so they cannot adjust dates to fit it. Date edits trigger re-evaluation, including existing photo metadata, and invalidate prior inclusion. Voice uses Japanese on-device Web Speech when available; text entry handles other browsers. A local model proposes a schema-validated field, action and date. A separate confirmation writes the declaration. Sign-in (`greencarbon/auth.py`): passwords are stored as bcrypt hashes; a login returns a JWT that holds only the account id and expires after 8 hours; the role is read from the `users` table on every request, so removing an account ends its access at once. Changing a password signs out existing sessions. Five wrong passwords from one address lock that account for that address for 15 minutes, and the error never says whether the name or the password was wrong. The browser keeps the token for the tab only (`sessionStorage`). Field uploads, results, reports, the audit log and the assistant are aggregator-only. `DEMO_AUTH=1` restores the old demo role switcher for local demos, screenshots and tests.
 
 Rain may refill a field. The advisor recommends checking outlets and shows how many days a short plan lacks. It avoids an invented conversion between rainfall and extra drain days. Synthetic weather is a historical scenario viewed as of June 17 in each seeded season. The daily CLI uses the current Japan date. Acknowledgements persist for unchanged warnings. Report inclusion is a separate aggregator action for eligible verified fields. Draft rows include the full register and each inclusion stage so excluded fields remain inspectable.
 
@@ -247,6 +250,8 @@ python tasks.py test
 The browser test uses an already installed Chrome (or set `CHROME_CHANNEL=msedge`), a disposable seeded backend, mocked Ollama and blocked external browser requests. Vitest (Testing Library, API mocked) covers Overview KPIs and empty state, Map filtering and map-failure fallback, Field detail, Board re-check progress, Farmer start/end and voice confirmation, Assistant citation chips and the ja/en switch. The default pytest and browser fixtures use temporary SQLite files for offline portability. Tests marked `postgres` repeat the store, workflow, API, advisor and transaction tests against `DATABASE_URL` when it is set; they drop and recreate all tables, so they only run against a database whose name contains `test` (for example `.../green_carbon_test`). To exercise PostgreSQL in the browser test, set **MRV_TEST_DATABASE_URL** to a dedicated expendable PostgreSQL database. This test seeds its target. Application project data and document vectors default to PostgreSQL. Annual exports, report text, number grounding, EXIF, polygon matching, transactional audits, local raster masks, provider caching and ownership have offline tests. The official worked-example test is explicitly skipped pending the PDF.
 
 ## Limitations and verification register
+
+Three things rest on trust and need a site visit or documents: past drainage days are self-reported, photo EXIF time and location can be forged, and a re-encoded copy of a photo is not recognised as a reuse. One installation serves one organisation: every aggregator sees every project.
 
 Synthetic demo data, a single threshold classifier, modeled precipitation, approximate coordinate-only boundaries and incomplete EXIF limit inference. The status describes consistency with available evidence. Sign-in has no password reset, sign-up page or multi-factor step; accounts are created on the command line, and the login lockout is kept in memory per API process. Monitoring reports say **draft, not an official submission**. Official ranges, monitoring requirements and worked examples need independent source review. The application does not issue or sell credits.
 

@@ -1,6 +1,6 @@
 """Sign-in routes: log in for a token, see who is signed in, and whether demo mode is on."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field as Param
 
 from ..auth import authenticate, demo_enabled, issue_token
@@ -31,8 +31,9 @@ def config():
 
 
 @router.post("/login", response_model=Session)
-def login(body: Credentials):
-    actor = authenticate(body.username, body.password)
+def login(body: Credentials, request: Request):
+    client = request.client.host if request.client else ""
+    actor = authenticate(body.username, body.password, client)
     if not actor:
         # Same message for a wrong name, a wrong password or a locked account.
         raise HTTPException(401, "Wrong username or password, or too many attempts.")

@@ -1,0 +1,4 @@
+# Hashes in research/ and frontend/public/benchmark.json need the same bytes on every system
+* text=auto eol=lf
+*.png binary
+*.jpg binary

@@ -108,6 +108,8 @@ export const params = (id: Identity) =>
     project: id.project,
     year: String(id.year),
   }).toString();
+// The message is the server's own explanation, or empty when it gave none
+export class RequestError extends Error {}
 export async function request<T>(
   path: string,
   actor: string,
@@ -124,7 +126,10 @@ export async function request<T>(
     },
     body: form ? body : body === undefined ? undefined : JSON.stringify(body),
   }));
-  if (!response.ok) throw new Error("Request failed");
+  if (!response.ok) {
+    const detail = (await response.json().catch(() => null))?.detail;
+    throw new RequestError(typeof detail === "string" ? detail : "");
+  }
   return response.json();
 }
 export async function load(id: Identity) {

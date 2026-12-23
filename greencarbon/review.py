@@ -49,7 +49,9 @@ def facts(conn, project, year, actor):
         revision=revision,
         method=w.methodology,
         version=w.version,
-        total=None if w.methodology_pending else w.total.reduction_tco2e,
+        total=None if w.methodology_pending else w.confirmed.reduction_tco2e,
+        declared=None if w.methodology_pending else w.total.reduction_tco2e,
+        confirmed_fields=w.confirmed_fields,
         fields=[
             dict(
                 id=f.id,
@@ -137,10 +139,16 @@ def compose(state):
         ),
         f"{f['project']} / {f['year']} · {f['method']} {f['version']}",
         L("次の確認事項", "Next review") + " · " + advice[state["action"]],
-        L("教育用推計（全体）", "Educational estimate (portfolio)")
+        L("教育用推計（確認済み圃場）", "Educational estimate (confirmed fields)")
         + " · "
         + (f"{f['total']:.4f} t CO₂e" if f["total"] is not None else "—")
-        + " [config/constants.yaml · workspace.total]",
+        + f" · {f['confirmed_fields']}/{len(f['fields'])} "
+        + L("圃場", "fields")
+        + " · "
+        + L("未確認を含む申告合計", "all declared, not confirmed")
+        + " "
+        + (f"{f['declared']:.4f} t" if f["declared"] is not None else "—")
+        + " [config/constants.yaml · workspace.confirmed]",
     ]
     for r in f["fields"]:
         tag = L("合成", "synthetic") if r["synthetic"] else L("登録", "registered")

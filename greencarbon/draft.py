@@ -72,9 +72,11 @@ def render(ws, project, year, kind):
         ["Version", ws.version],
         ["Varying factors", ", ".join(ws.varying_factors)],
         ["Status counts", ", ".join(f"{k}: {v}" for k, v in sorted(counts.items()))],
-        ["Annual estimate", ws.total.reduction_tco2e],
-        ["Low", ws.total.low_tco2e],
-        ["High", ws.total.high_tco2e],
+        ["Confirmed fields", f"{ws.confirmed_fields} of {len(ws.fields)}"],
+        ["Confirmed estimate", ws.confirmed.reduction_tco2e],
+        ["Low", ws.confirmed.low_tco2e],
+        ["High", ws.confirmed.high_tco2e],
+        ["All declared fields, not confirmed", ws.total.reduction_tco2e],
         ["Notice", DISCLAIMER],
     ]
     assumptions = [

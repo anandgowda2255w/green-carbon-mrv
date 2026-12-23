@@ -28,11 +28,15 @@ export default function Overview({
   const cards = [
     {
       icon: Sprout,
-      label: L("推計削減量", "Estimated reduction"),
-      value: fmt(ws.total.reduction_tco2e),
+      label: L("確認済みの推計削減量", "Confirmed reduction"),
+      value: fmt(ws.confirmed.reduction_tco2e),
       unit: "t CO₂e",
       note:
-        "95% · " + fmt(ws.total.low_tco2e) + " – " + fmt(ws.total.high_tco2e),
+        ws.confirmed_fields +
+        " / " +
+        n +
+        L("筆を確認 · 申告合計 ", " fields confirmed · declared total ") +
+        fmt(ws.total.reduction_tco2e),
     },
     {
       icon: Layers,
@@ -84,7 +88,7 @@ export default function Overview({
       </section>
       <div className="grid2">
         <section className="card">
-          <h2>{L("月別の削減量", "Monthly reduction")}</h2>
+          <h2>{L("月別の削減量（申告ベース）", "Monthly reduction (all declared)")}</h2>
           <p className="quiet">
             t CO₂e ·{" "}
             {L("中干し延長日数で配分", "Allocated by extended drainage days")}

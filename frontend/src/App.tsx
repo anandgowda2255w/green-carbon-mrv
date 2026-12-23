@@ -52,20 +52,28 @@ export default function App({
   const [actor, setActor] = useState(
       account?.actor ?? (current() === "farmer" ? "farmer-1" : "aggregator"),
     ),
-    [year, setYear] = useState(2026),
-    [project, setProject] = useState("niigata-demo"),
+    // The demo data covers 2025 and 2026
+    [year, setYear] = useState(account ? new Date().getFullYear() : 2026),
+    [chosen, setProject] = useState("niigata-demo"),
     [sid, select] = useState("");
   const [dark, theme] = useState(localStorage.getItem("theme") === "dark"),
     [menu, open] = useState(false);
-  const id: Identity = { actor, year, project };
   const projects = useQuery({
     queryKey: ["projects", actor],
     queryFn: () =>
       request<{ id: string; name: string }[]>("/mrv/projects", actor),
   });
+  // A real installation has no demo project, so fall back to the first one there is
+  const listed = projects.data;
+  const project =
+    listed?.length && !listed.some((p) => p.id === chosen)
+      ? listed[0].id
+      : chosen;
+  const id: Identity = { actor, year, project };
   const workspace = useQuery({
     queryKey: ["workspace", id],
     queryFn: () => load(id),
+    enabled: Boolean(listed?.length),
     retry: 1,
   });
   const ws = workspace.data;
@@ -129,10 +137,12 @@ export default function App({
             );
           })}
         </nav>
-        <div className="sidebar-bottom">
-          <Leaf size={18} />
-          <span>{L("合成データのデモ", "Synthetic data demo")}</span>
-        </div>
+        {!account && (
+          <div className="sidebar-bottom">
+            <Leaf size={18} />
+            <span>{L("合成データのデモ", "Synthetic data demo")}</span>
+          </div>
+        )}
       </aside>
       <main>
         <header className="top">
@@ -226,13 +236,19 @@ export default function App({
               </label>
             </div>
           </div>
-          {workspace.isPending ? (
-            <p>{t("loading")}</p>
-          ) : workspace.isError || !ws ? (
+          {listed && !listed.length ? (
+            isAggregator ? (
+              <Reports id={id} refresh={refresh} />
+            ) : (
+              <Empty />
+            )
+          ) : projects.isError || workspace.isError ? (
             <div className="card" role="alert">
               {t("error")}{" "}
-              <Button onClick={() => workspace.refetch()}>{t("retry")}</Button>
+              <Button onClick={refresh}>{t("retry")}</Button>
             </div>
+          ) : !ws ? (
+            <p>{t("loading")}</p>
           ) : !ws.fields.length &&
             active !== "reports" &&
             active !== "assistant" ? (

@@ -42,6 +42,8 @@ export function workspace(fields: Plot[]): Workspace {
   return {
     fields,
     alerts: [],
+    confirmed: { reduction_tco2e: 3.21, low_tco2e: 2.2, high_tco2e: 4.6 },
+    confirmed_fields: 1,
     total: { reduction_tco2e: 11.893, low_tco2e: 8.1, high_tco2e: 17.4 },
     monthly: fields.length ? { "2026-06": 6.2, "2026-07": 5.7 } : {},
     methodology: "simplified_ipcc",

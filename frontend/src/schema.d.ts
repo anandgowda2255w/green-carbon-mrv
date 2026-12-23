@@ -642,6 +642,10 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
         /** Workspace */
         Workspace: {
@@ -649,6 +653,9 @@ export interface components {
             fields: components["schemas"]["Plot"][];
             /** Alerts */
             alerts: components["schemas"]["Alert"][];
+            confirmed: components["schemas"]["Estimate"];
+            /** Confirmed Fields */
+            confirmed_fields: number;
             total: components["schemas"]["Estimate"];
             /** Monthly */
             monthly: {

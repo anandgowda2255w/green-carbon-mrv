@@ -25,7 +25,8 @@ from .. import draft, jobs, photos, satellite, weather, voice
 from ..assistant.tools import explain_field
 from ..methodology import METHODS, PENDING_MESSAGE
 from ..models import ROOT, load_config, Field
-from ..workspace import Workspace, snapshot, owned
+from ..polygons import inclusion_problem
+from ..workspace import Workspace, farmer_check, owned, snapshot
 
 router = APIRouter(prefix="/mrv")
 
@@ -139,13 +140,19 @@ def detail(sid: str, actor=Depends(current_actor)):
             if decl.get("drainage_end")
             else {}
         )
+        check = decision["payload"] if decision else {}
+        audit = history(conn, sid)
+        if not is_aggregator(actor):
+            check = farmer_check(check)
+            items = [i for i in items if i["kind"] != "satellite"]
+            audit = [a for a in audit if a["entity"] == "drainage_declarations"]
         return dict(
             inputs=row["inputs"],
             declaration=decl,
-            check=decision["payload"] if decision else {},
+            check=check,
             formula=report.get("formula", []),
             evidence=items,
-            audit=history(conn, sid),
+            audit=audit,
         )
 
 
@@ -165,9 +172,32 @@ class Event(BaseModel):
     day: date
 
 
+# A farmer can record the dates once and correct them once. Without a limit, trying
+# dates until the satellite check passes would work.
+FARMER_SUBMISSIONS = 2
+
+
+def check_attempts(conn, sid, actor):
+    if is_aggregator(actor):
+        return
+    completed = [
+        r
+        for r in history(conn, sid)
+        if r["entity"] == "drainage_declarations"
+        and r["actor"] == actor
+        and (r["after"] or {}).get("drainage_end")
+    ]
+    if len(completed) >= FARMER_SUBMISSIONS:
+        raise HTTPException(
+            409, "These dates were already corrected once. Ask your coordinator to change them."
+        )
+
+
 def next_declaration(season, prev, event):
     """The declaration after this event, or an HTTP error if the event is not allowed."""
     day = str(event.day)
+    if event.day > datetime.now(ZoneInfo("Asia/Tokyo")).date():
+        raise HTTPException(422, "Record the date once it has happened.")
     if not season["inputs"]["season_start"] <= day <= season["inputs"]["season_end"]:
         raise HTTPException(422, "Choose a date inside the selected season.")
     decl = dict(prev)
@@ -186,8 +216,9 @@ def declare(sid: str, event: Event, actor=Depends(current_actor)):
     with s.reader() as conn:
         season, field = access(conn, sid, actor)
         prev = s.find(conn, s.declarations, sid)["payload"]
-    if next_declaration(season, prev, event) == prev:
-        return prev
+        if next_declaration(season, prev, event) == prev:
+            return prev
+        check_attempts(conn, sid, actor)
     # 2. Fetch satellite and weather data with no transaction open (uses the cache).
     scenes = satellite.scenes_for(field, season)
     rain = weather.rain_for(field, event.day)
@@ -198,6 +229,7 @@ def declare(sid: str, event: Event, actor=Depends(current_actor)):
         decl = next_declaration(season, prev, event)
         if prev == decl:
             return decl
+        check_attempts(conn, sid, actor)
         s.change(conn, s.declarations, sid, sid, decl, actor)
         old_check = s.find(conn, s.checks, sid)
         if old_check and old_check["payload"].get("included"):
@@ -250,7 +282,10 @@ def photo(sid: str, file: UploadFile, actor=Depends(current_actor)):
         )
     with s.transaction() as conn:
         access(conn, sid, actor, True)
-        return photos.record(conn, sid, prepared, actor)
+        try:
+            return photos.record(conn, sid, prepared, actor)
+        except photos.PhotoReused as exc:
+            raise HTTPException(409, str(exc))
 
 
 @router.get("/thumbnail/{ident}")
@@ -329,6 +364,8 @@ def include(sid: str, actor=Depends(aggregator)):
         )
         if plot.status != "verified":
             raise HTTPException(409, "Only eligible, verified fields can be included.")
+        if problem := inclusion_problem(conn, season, field):
+            raise HTTPException(409, problem)
         old = s.find(conn, s.checks, sid)["payload"]
         s.change(conn, s.checks, sid, sid, old | {"included": True}, actor)
         return {"included": True}
@@ -415,7 +452,7 @@ def prepare_review(
 
     ident = uuid4().hex
     with s.transaction() as conn:
-        payload = dict(**draft, id=ident, status="pending")
+        payload = dict(**draft, id=ident, status="pending", prepared_by=str(actor))
         s.change(conn, s.reviews, ident, facts["fields"][0]["sid"], payload, actor)
         return payload
 
@@ -448,6 +485,12 @@ def decide_review(
         current = review.facts(conn, d["project"], d["year"], actor)
         if review.digest(current) != d["revision"]:
             raise HTTPException(409, "Data changed. Regenerate draft.")
+        if decision == "approved":
+            if not current["confirmed_fields"]:
+                raise HTTPException(409, "No confirmed fields to report yet.")
+            # The demo has a single aggregator, so only real accounts need a second person
+            if d.get("prepared_by") == actor and not demo_enabled():
+                raise HTTPException(403, "Another aggregator must approve this draft.")
         payload = dict(d, status=decision, reviewer=str(actor))
         s.change(conn, s.reviews, ident, row["season"], payload, actor)
         return payload

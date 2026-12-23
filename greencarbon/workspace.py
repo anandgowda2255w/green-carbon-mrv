@@ -51,12 +51,45 @@ class Alert(BaseModel):
 class Workspace(BaseModel):
     fields: list[Plot]
     alerts: list[Alert]
+    # Only fields that satellite evidence supports and an aggregator included
+    confirmed: Estimate
+    confirmed_fields: int
+    # Every declared field, whether or not the evidence supports it
     total: Estimate
     monthly: dict[str, float]
     methodology: str
     methodology_pending: bool
     version: str
     varying_factors: list[str]
+
+
+# What a farmer reads about the check. The satellite dates themselves stay with the
+# aggregator: a farmer who knows them could simply declare the matching dates.
+FARMER_REASONS = {
+    "verified": "Observations agree with the declared dates.",
+    "suspicious": "The coordinator will review the declared dates.",
+    "unconfirmed": "Observations could not confirm the declared dates yet.",
+    "insufficient": "Not enough observations yet.",
+}
+
+
+def farmer_check(check):
+    status = check.get("status", "insufficient")
+    return dict(status=status, reason=FARMER_REASONS.get(status, ""))
+
+
+def confirmed_total(plots):
+    chosen = [
+        p["estimate"] for p in plots if p["stage"] == "included" and p["estimate"]
+    ]
+    # Every field shares the same factor draws, so the interval ends add up too
+    return dict(
+        confirmed={
+            k: float(sum(e[k] for e in chosen))
+            for k in ("reduction_tco2e", "low_tco2e", "high_tco2e")
+        },
+        confirmed_fields=len(chosen),
+    )
 
 
 def owned(conn, project, year, actor):
@@ -86,6 +119,10 @@ def snapshot(conn, project, year, actor):
             records.append(Field.model_validate(season["inputs"] | decl))
         check = s.find(conn, s.checks, sid)
         decision = check["payload"] if check else {}
+        if decision and not is_aggregator(actor):
+            decision = farmer_check(decision) | dict(
+                included=decision.get("included", False)
+            )
         alerts.extend(
             Alert(id=r["id"], sid=sid, **r["payload"])
             for r in conn.execute(
@@ -142,6 +179,7 @@ def snapshot(conn, project, year, actor):
     return Workspace(
         fields=plots,
         alerts=alerts,
+        **confirmed_total(plots),
         **{
             k: result[k]
             for k in (

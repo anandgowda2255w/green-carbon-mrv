@@ -1907,6 +1907,7 @@
           "file": {
             "type": "string",
             "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File"
           }
         },
@@ -1921,6 +1922,7 @@
           "file": {
             "type": "string",
             "format": "binary",
+            "contentMediaType": "application/octet-stream",
             "title": "File"
           }
         },
@@ -2287,6 +2289,7 @@
           },
           "question": {
             "type": "string",
+            "maxLength": 2000,
             "minLength": 1,
             "title": "Question"
           },
@@ -2379,6 +2382,13 @@
           "type": {
             "type": "string",
             "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
           }
         },
         "type": "object",
@@ -2404,6 +2414,13 @@
             },
             "type": "array",
             "title": "Alerts"
+          },
+          "confirmed": {
+            "$ref": "#/components/schemas/Estimate"
+          },
+          "confirmed_fields": {
+            "type": "integer",
+            "title": "Confirmed Fields"
           },
           "total": {
             "$ref": "#/components/schemas/Estimate"
@@ -2439,6 +2456,8 @@
         "required": [
           "fields",
           "alerts",
+          "confirmed",
+          "confirmed_fields",
           "total",
           "monthly",
           "methodology",

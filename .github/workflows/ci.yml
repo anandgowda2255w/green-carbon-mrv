@@ -35,6 +35,7 @@ jobs:
         with: {node-version: '22', cache: npm, cache-dependency-path: frontend/package-lock.json}
       - run: pip install -r requirements.txt
       - run: npm --prefix frontend ci
+      - run: npm --prefix frontend audit --audit-level=high
       - run: npm --prefix frontend run lint && npm --prefix frontend test
       - run: npm --prefix frontend run build
       - run: npm --prefix frontend run test:browser

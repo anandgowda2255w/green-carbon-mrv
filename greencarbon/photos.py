@@ -18,6 +18,10 @@ from . import local_ai, store as s
 from .models import ROOT, load_config
 
 
+class PhotoReused(ValueError):
+    pass
+
+
 class Vision(BaseModel):
     surface: Literal["dry_or_cracked", "standing_water", "unclear"]
 
@@ -140,6 +144,16 @@ def record(conn, sid, prepared, actor):
     season = s.find(conn, s.seasons, sid)
     field = s.find(conn, s.fields, season["field_id"])
     decl = s.find(conn, s.declarations, sid)["payload"]
+    # One photo can only show one field in one season
+    reused = conn.execute(
+        s.sa.select(s.evidence.c.id).where(
+            s.evidence.c.kind == "photo",
+            s.evidence.c.season != sid,
+            s.evidence.c.payload["original"].as_string() == prepared["original"],
+        )
+    ).first()
+    if reused:
+        raise PhotoReused("This photo was already used for another field or season.")
     info = {k: v for k, v in prepared.items() if k != "ident"}
     result = info | dict(
         assessment=assess(
