@@ -66,7 +66,47 @@ def inclusion_problem(conn, season, field):
     return None
 
 
-def import_polygons(path, db=None):
+BOUNDARY_CHANGED = "The boundary changed. Re-check the evidence, then review the field again."
+
+
+def replace_boundary(conn, field, polygon, actor):
+    """Store a new boundary and withdraw every decision made about the old one."""
+    from . import photos
+
+    if not field["approximate"] and shape(field["geometry"]).equals(polygon):
+        return False
+    # Seasons first, in one order: approving, including and declaring lock them too
+    seasons = (
+        conn.execute(
+            s.seasons.select()
+            .where(s.seasons.c.field_id == field["id"])
+            .order_by(s.seasons.c.id)
+            .with_for_update()
+        )
+        .mappings()
+        .all()
+    )
+    new = dict(geometry=mapping(polygon), approximate=False)
+    conn.execute(s.fields.update().where(s.fields.c.id == field["id"]).values(**new))
+    before = dict(geometry=field["geometry"], approximate=field["approximate"])
+    for season in seasons:
+        sid = season["id"]
+        # Also changes the revision that pending reports were prepared from
+        s.log(conn, actor, "fields", field["id"], sid, before, new)
+        decl = s.find(conn, s.declarations, sid)
+        if decl:
+            photos.reassess(conn, sid, new["geometry"], decl["payload"], actor)
+        check = s.find(conn, s.checks, sid)
+        if check:
+            kept = {k: v for k, v in check["payload"].items() if k != "included"}
+            stale = dict(
+                status="insufficient", satellite_status="insufficient", reason=BOUNDARY_CHANGED
+            )
+            s.change(conn, s.checks, sid, sid, kept | stale, actor)
+    return True
+
+
+def import_polygons(path, db=None, actor="polygon-import"):
     candidates = []
     for ft in features(Path(path)):
         poly = shape(ft["geometry"])
@@ -84,16 +124,15 @@ def import_polygons(path, db=None):
         )
     matched = 0
     with s.transaction(db) as conn:
-        for field in conn.execute(s.fields.select()).mappings():
+        known = set(conn.execute(s.sa.select(s.fields.c.id)).scalars())
+        # A polygon labelled for one field is never given to another that happens to lie there
+        unlabelled = [poly for ident, poly in candidates if ident not in known]
+        for field in conn.execute(s.fields.select().order_by(s.fields.c.id)).mappings().all():
             point = Point(field["lon"], field["lat"])
             exact = [poly for ident, poly in candidates if ident == field["id"]]
-            matches = exact or [poly for _, poly in candidates if poly.covers(point)]
+            matches = exact or [poly for poly in unlabelled if poly.covers(point)]
             if len(matches) == 1:
-                conn.execute(
-                    s.fields.update()
-                    .where(s.fields.c.id == field["id"])
-                    .values(geometry=mapping(matches[0]), approximate=False)
-                )
+                replace_boundary(conn, field, matches[0], actor)
                 matched += 1
     return matched
 

@@ -247,6 +247,20 @@ def record(conn, sid, scenes, actor, config=None):
     return result
 
 
+class BoundaryChanged(RuntimeError):
+    """The field got a new boundary while its scenes were being fetched."""
+
+
+def record_for(conn, sid, field, scenes, actor):
+    """Record scenes fetched for ``field``, unless they show land that is no longer its own."""
+    season = conn.execute(
+        s.seasons.select().where(s.seasons.c.id == sid).with_for_update()
+    ).mappings().first()
+    if s.find(conn, s.fields, season["field_id"])["geometry"] != field["geometry"]:
+        raise BoundaryChanged("The boundary changed during the check. Try again.")
+    return record(conn, sid, scenes, actor)
+
+
 def recheck(sid, actor, path=None):
     """Fetch scenes with no transaction open, then write in one short transaction."""
     with s.reader(path) as conn:
@@ -254,4 +268,4 @@ def recheck(sid, actor, path=None):
         field = s.find(conn, s.fields, season["field_id"])
     scenes = scenes_for(field, season)
     with s.transaction(path) as conn:
-        return record(conn, sid, scenes, actor)
+        return record_for(conn, sid, field, scenes, actor)

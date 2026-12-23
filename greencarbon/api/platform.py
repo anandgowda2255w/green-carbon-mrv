@@ -220,7 +220,7 @@ def declare(sid: str, event: Event, actor=Depends(current_actor)):
             return prev
         check_attempts(conn, sid, actor)
     # 2. Fetch satellite and weather data with no transaction open (uses the cache).
-    scenes = satellite.scenes_for(field, season)
+    seen, scenes = field, satellite.scenes_for(field, season)
     rain = weather.rain_for(field, event.day)
     # 3. One short transaction writes the declaration and everything derived from it.
     with s.transaction() as conn:
@@ -241,29 +241,11 @@ def declare(sid: str, event: Event, actor=Depends(current_actor)):
                 {k: v for k, v in old_check["payload"].items() if k != "included"},
                 actor,
             )
-        for r in conn.execute(
-            s.evidence.select().where(
-                s.evidence.c.season == sid, s.evidence.c.kind == "photo"
-            )
-        ).mappings():
-            payload = r["payload"]
-            assessment = photos.assess(
-                payload.get("point"),
-                payload.get("date"),
-                field["geometry"],
-                decl,
-                load_config()["photo_buffer_m"]["value"],
-            )
-            s.change(
-                conn,
-                s.evidence,
-                r["id"],
-                sid,
-                payload | dict(assessment=assessment),
-                actor,
-                kind="photo",
-            )
-        satellite.record(conn, sid, scenes, actor)
+        photos.reassess(conn, sid, field["geometry"], decl, actor)
+        try:
+            satellite.record_for(conn, sid, seen, scenes, actor)
+        except satellite.BoundaryChanged as exc:
+            raise HTTPException(409, str(exc))
         weather.record(conn, sid, event.day, rain, actor)
         return decl
 
@@ -355,6 +337,14 @@ def job(ident: str, actor=Depends(aggregator)):
 @router.post("/season/{sid}/include")
 def include(sid: str, actor=Depends(aggregator)):
     with s.transaction() as conn:
+        season, _ = access(conn, sid, actor)
+        # The whole year, so two overlapping fields can't both pass the check at once
+        conn.execute(
+            s.seasons.select()
+            .where(s.seasons.c.year == season["year"])
+            .order_by(s.seasons.c.id)
+            .with_for_update()
+        ).all()
         season, field = access(conn, sid, actor, True)
         project = s.find(conn, s.farmers, field["farmer"])["project"]
         plot = next(

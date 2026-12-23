@@ -67,6 +67,24 @@ def assess(point, day, geometry, decl, buffer_m):
     )
 
 
+def reassess(conn, sid, geometry, decl, actor):
+    """Compare a season's photos with its current boundary and dates."""
+    photos = s.evidence.select().where(
+        s.evidence.c.season == sid, s.evidence.c.kind == "photo"
+    )
+    for row in conn.execute(photos).mappings().all():
+        payload = row["payload"]
+        assessment = assess(
+            payload.get("point"),
+            payload.get("date"),
+            geometry,
+            decl,
+            load_config()["photo_buffer_m"]["value"],
+        )
+        payload = payload | dict(assessment=assessment)
+        s.change(conn, s.evidence, row["id"], sid, payload, actor, kind="photo")
+
+
 def vision(thumbnail, client=None):
     if client is None and os.getenv("ENABLE_PHOTO_VISION", "0") != "1":
         return None

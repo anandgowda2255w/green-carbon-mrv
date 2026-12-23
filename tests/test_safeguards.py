@@ -7,8 +7,9 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from greencarbon import auth, serve, store as s
+from greencarbon import auth, satellite, serve, store as s
 from greencarbon.api.main import app
+from greencarbon.polygons import import_polygons
 from greencarbon.seed import seed
 
 PASSWORD = "correct horse battery"
@@ -182,3 +183,93 @@ def test_real_installations_need_their_own_secrets(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://mrv:mrv-local-only@db/x")
     with pytest.raises(SystemExit, match="POSTGRES_PASSWORD"):
         serve.check_settings()
+
+
+def boundary_file(tmp_path, ident, geometry):
+    file = tmp_path / "boundary.geojson"
+    feature = {"properties": {"field_id": ident}, "geometry": geometry}
+    file.write_text(json.dumps({"features": [feature]}))
+    return file
+
+
+def geometry_of(ident):
+    with s.reader() as conn:
+        return s.find(conn, s.fields, ident)["geometry"]
+
+
+REVIEW = "/mrv/review?project=niigata-demo&year=2026"
+
+
+def test_a_new_boundary_withdraws_the_decision_and_pending_reports(api, tmp_path):
+    other = "N-06:2026"
+    assert api.post(f"/mrv/season/{other}/include").status_code == 200
+    before = api.get("/mrv/workspace").json()
+    assert before["confirmed_fields"] == 2
+    draft = api.post(REVIEW).json()
+
+    assert import_polygons(boundary_file(tmp_path, "N-06", geometry_of("N-01"))) == 1
+    after = api.get("/mrv/workspace").json()
+    first = next(f for f in after["fields"] if f["sid"] == SID)
+    changed = next(f for f in after["fields"] if f["sid"] == other)
+    assert after["confirmed_fields"] == 1
+    assert after["confirmed"]["reduction_tco2e"] == pytest.approx(first["estimate"]["reduction_tco2e"])
+    assert changed["status"] == "insufficient" and "boundary changed" in changed["reason"]
+    assert api.post(f"/mrv/review/{draft['id']}/approved").status_code == 409
+
+    # Both seasons lose their decision, and the history says what the land was before
+    for sid in (other, "N-06:2025"):
+        detail = api.get(f"/mrv/season/{sid}").json()
+        assert not detail["check"].get("included")
+        entry = next(a for a in detail["audit"] if a["entity"] == "fields")
+        assert entry["before"]["geometry"] != entry["after"]["geometry"]
+
+    # Counting it again takes a new check and a new decision, and this land is taken
+    satellite.recheck(other, "aggregator")
+    refused = api.post(f"/mrv/season/{other}/include")
+    assert refused.status_code == 409
+    assert api.get("/mrv/workspace").json()["confirmed_fields"] == 1
+
+
+def test_the_same_boundary_again_changes_nothing(api, tmp_path):
+    draft = api.post(REVIEW).json()
+    geometry = geometry_of("N-01")
+    ring = geometry["coordinates"][0][:-1]
+    turned = [*ring[2:], *ring[:2]]  # the same square, listed from another corner
+    same = {"type": "Polygon", "coordinates": [[*turned, turned[0]]]}
+    assert import_polygons(boundary_file(tmp_path, "N-01", same)) == 1
+    assert api.get("/mrv/workspace").json()["confirmed_fields"] == 1
+    assert api.post(f"/mrv/review/{draft['id']}/approved").status_code == 200
+
+
+def test_an_approved_report_stays_in_the_history(api, tmp_path):
+    draft = api.post(REVIEW).json()
+    assert api.post(f"/mrv/review/{draft['id']}/approved").status_code == 200
+    import_polygons(boundary_file(tmp_path, "N-01", geometry_of("N-02")))
+    with s.reader() as conn:
+        assert s.find(conn, s.reviews, draft["id"])["payload"]["status"] == "approved"
+    assert api.get("/mrv/workspace").json()["confirmed_fields"] == 0
+
+
+def test_scenes_of_the_old_land_are_not_recorded_for_the_new(api, tmp_path, monkeypatch):
+    real = satellite.scenes_for
+    target = geometry_of("N-02")
+
+    def import_meanwhile(field, season):
+        scenes = real(field, season)
+        import_polygons(boundary_file(tmp_path, "N-01", target))
+        return scenes
+
+    monkeypatch.setattr(satellite, "scenes_for", import_meanwhile)
+    with pytest.raises(satellite.BoundaryChanged):
+        satellite.recheck(SID, "aggregator")
+    assert api.get(f"/mrv/season/{SID}").json()["check"]["status"] == "insufficient"
+
+
+def test_photos_are_compared_with_the_new_boundary(api, tmp_path):
+    with s.transaction() as conn:
+        field = s.find(conn, s.fields, "N-01")
+        photo = dict(point=[field["lon"], field["lat"]], date="2026-06-20", assessment="consistent", sha256="x")
+        s.change(conn, s.evidence, "p1", SID, photo, "test", kind="photo")
+    import_polygons(boundary_file(tmp_path, "N-01", geometry_of("N-20")))
+    with s.reader() as conn:
+        assert s.find(conn, s.evidence, "p1")["payload"]["assessment"] == "conflict"
